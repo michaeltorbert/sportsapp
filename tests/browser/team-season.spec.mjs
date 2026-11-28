@@ -619,7 +619,8 @@ test('SYNTHETIC partial/zero-attempt and unavailable detail preserves good cells
   const section = teamScreen(page).locator('.team-season-detail');
   await expect(section).toContainText('0 of 0 converted'); await expect(section).not.toContainText('0.0%');
   await expect(section).toContainText('No conversion percentage is shown without an attempt.');
-  await expect(section.locator('.rank-cell b')).toHaveText(['7', '9', '—', '27', '—', '44.0%', '—', '43.8%']);
+  await expect(section.locator('.rank-cell b')).toHaveText(['7', '9', '—', '27', '—', '44.0%', '—', '43.8%', '57 penalties', '61 penalties']);
+  await expect(section.locator('.rank-cell small')).toHaveText(['66 of 142 converted', '70 of 159 converted', '11 of 19 converted', '14 of 32 converted', '446 yards', '560 yards']);
   await expect(teamScreen(page).locator('.team-averages')).toBeVisible();
   candidate = { ...TEXAS_SEASON, details: { year: 2025, seasonType: 2 } }; await page.reload();
   await expect(section).toContainText('Season detail unavailable'); await expect(teamScreen(page).locator('.team-averages')).toBeVisible();
