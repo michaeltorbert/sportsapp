@@ -2,7 +2,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, CloudOff, RefreshCw, Signal, Tv } from "lucide-react";
 import { dukeHidden, type DukePreferences } from "@/lib/duke-visibility";
-import { protectedAggregates, RANKING_ROWS, turnoverDeadline, turnoverGate, type ConversionCounts, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam, type TurnoverSide } from "@/lib/team-season";
+import { protectedAggregates, RANKING_ROWS, turnoverDeadline, turnoverGate, type ConversionCounts, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam } from "@/lib/team-season";
 // Relative, like the page's own import, so page tests bundle the real game screen helpers.
 import { gameDay } from "./game-screen";
 import { leadersHref } from "@/lib/leaders-browser";
@@ -146,12 +146,6 @@ function useTurnoverClock(deadline: (now: number) => number | null) {
   }, [next, now]);
   return now;
 }
-function TurnoverRow({ label, side, made }: { label: string; side: TurnoverSide | null; made: boolean }) {
-  return <div className="rank-row"><dt>{label}</dt><dd>
-    <div className="rank-cell"><span>Total</span>{side ? <b>{side.total}</b> : <small>Value unavailable</small>}</div>
-    {side && <div className="rank-cell"><span>From</span><small>{side.interceptions} {side.interceptions === 1 ? "interception" : "interceptions"} {made ? "made" : "thrown"}</small><small>{side.fumblesLost} {made ? "opponent " : ""}{side.fumblesLost === 1 ? "fumble" : "fumbles"} lost</small></div>}
-  </dd></div>;
-}
 /** Rendered only inside the existing aggregates gate (Duke protection and complete schedules). */
 function TeamTurnovers({ season, rawSeason }: { season: TeamSeason; rawSeason?: TeamSeason | null }) {
   const turnovers = season.rankings?.turnovers ?? null, schedules = [season, rawSeason];
@@ -166,11 +160,11 @@ function TeamTurnovers({ season, rawSeason }: { season: TeamSeason; rawSeason?: 
     </div> : <>
       <p className="rank-basis">{turnovers.year} regular season · {turnovers.games} completed {turnovers.games === 1 ? "game" : "games"}{gate.through && gameDay(gate.through) && <><br />Through {gameDay(gate.through)}</>}</p>
       {gate.stale && <p className="rank-note">Refresh delayed — showing the last checked data.</p>}
+      {/* Totals only: the validated breakdown stays in the API, so CFBD interception counts never sit beside ESPN's Season detail row. */}
       <dl className="rank-list">
-        <TurnoverRow label="Giveaways" side={turnovers.giveaways} made={false} />
-        <TurnoverRow label="Takeaways" side={turnovers.takeaways} made />
+        <div className="rank-row"><dt className="sr-only">Totals</dt><dd><DetailValue side="Giveaways" value={turnovers.giveaways ? String(turnovers.giveaways.total) : null} /><DetailValue side="Takeaways" value={turnovers.takeaways ? String(turnovers.takeaways.total) : null} /></dd></div>
       </dl>
-      <p className="rank-note">Giveaways: interceptions thrown plus fumbles lost. Takeaways: opponents’ interceptions thrown plus fumbles lost.{(!turnovers.giveaways || !turnovers.takeaways) && " Unavailable values couldn’t be confirmed by CFBD’s matching opponent totals."}</p>
+      <p className="rank-note">Giveaways: interceptions thrown plus fumbles lost. Takeaways: opponents’ interceptions thrown plus fumbles lost.{(!turnovers.giveaways || !turnovers.takeaways) && " — means a value is unavailable: it couldn’t be confirmed by CFBD’s matching opponent totals."}</p>
       <p className="team-fresh">Turnovers checked {checkedTime(turnovers.acquiredAt)} from CollegeFootballData. Source update time unknown.</p>
     </>}
   </section>;

@@ -708,10 +708,17 @@ for (const id of ['251', '153']) for (const [width, zoom] of [[320, false], [390
     if (zoom) await page.addStyleTag({ content: ZOOM });
     const section = teamScreen(page).locator('.team-turnovers');
     await expect(section.locator('h2')).toHaveText('Turnovers');
-    await expect(section.locator('.rank-row dt')).toHaveText(['Giveaways', 'Takeaways']);
-    await expect(section.locator('.rank-cell > span')).toHaveText(['Total', 'From', 'Total', 'From']);
+    // One compact row: a visually hidden Totals label, then Giveaways and Takeaways totals only.
+    await expect(section.locator('.rank-row')).toHaveCount(1);
+    await expect(section.locator('.rank-row dt')).toHaveText('Totals');
+    await expect(section.locator('.rank-row dt')).toHaveClass(/\bsr-only\b/);
+    await expect(section.locator('.rank-cell > span')).toHaveText(['Giveaways', 'Takeaways']);
     await expect(section.locator('.rank-cell b')).toHaveText(TURNOVER_EXPECT[id].totals);
-    await expect(section.locator('.rank-cell small')).toHaveText(TURNOVER_EXPECT[id].from);
+    await expect(section.locator('.rank-cell small')).toHaveCount(0);
+    // The validated numeric breakdown stays in the API; it is never rendered beside ESPN's interception row.
+    for (const text of TURNOVER_EXPECT[id].from) await expect(section).not.toContainText(text);
+    await expect(section).not.toContainText(/\d+ interceptions?\b|\d+ (?:opponent )?fumbles?\b/);
+    expect(await section.ariaSnapshot()).not.toMatch(/\d+ interceptions?\b|\d+ (?:opponent )?fumbles?\b/);
     await expect(section.locator('.rank-basis')).toContainText('2026 regular season · 12 completed games');
     await expect(section.locator('.rank-basis')).toContainText(`Through ${TURNOVER_EXPECT[id].through}`);
     await expect(section).toContainText('Giveaways: interceptions thrown plus fumbles lost. Takeaways: opponents’ interceptions thrown plus fumbles lost.');
@@ -724,7 +731,7 @@ for (const id of ['251', '153']) for (const [width, zoom] of [[320, false], [390
     const [detail, turnovers, rankings] = await Promise.all(['.team-season-detail', '.team-turnovers', '.team-rankings'].map(s => teamScreen(page).locator(s).boundingBox()));
     expect(detail.y + detail.height).toBeLessThanOrEqual(turnovers.y + 1); expect(turnovers.y + turnovers.height).toBeLessThanOrEqual(rankings.y + 1);
     expect(await noOverflow(page)).toBe(true);
-    expect(overlaps(await textBoxes(section.locator('.rank-row dt, .rank-cell > span, .rank-cell b, .rank-cell small')))).toEqual([]);
+    expect(overlaps(await textBoxes(section.locator('.rank-cell > span, .rank-cell b')))).toEqual([]);
     await section.screenshot({ path: info.outputPath(`turnovers-${id}-${width}${zoom ? '-zoom200' : ''}.png`), animations: 'disabled' });
     await page.reload();
     await expect(teamScreen(page).locator('.team-turnovers .rank-cell b')).toHaveText(TURNOVER_EXPECT[id].totals);
