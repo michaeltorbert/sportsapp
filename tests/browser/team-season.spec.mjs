@@ -349,8 +349,8 @@ for (const [width, height, zoom, wide] of [[375, 812, false], [1440, 1000, false
     // product's own onError fallback shows the abbreviation in every engine.
     await expect(teamScreen(page).locator(".team-head .mh-logo")).toHaveText("DUKE");
     expect(harness.state.logoRequests).toContain("/i/teamlogos/ncaa/500/150.png");
-    // The whole prepared page is captured before any layout assertion, so a failure leaves its full pixels.
-    await page.screenshot({ path: info.outputPath(`team-${width}x${height}${zoom ? "-zoom200" : ""}${wide ? "-wide" : ""}.png`), fullPage: true, animations: "disabled" });
+    // The whole prepared page is captured before any layout assertion, at one pixel per CSS pixel.
+    await page.screenshot({ path: info.outputPath(`team-${width}x${height}${zoom ? "-zoom200" : ""}${wide ? "-wide" : ""}.png`), fullPage: true, animations: "disabled", scale: "css" });
     expect(await noOverflow(page)).toBe(true);
     // Every control is at least 44 CSS px tall; full names wrap inside their row.
     const small = await teamScreen(page).locator("a, button").evaluateAll(els => els.filter(el => el.getBoundingClientRect().height < 44).map(el => el.outerHTML.slice(0, 80)));
@@ -498,7 +498,7 @@ for (const [width, zoom] of [[320, false], [390, false], [390, true]]) {
     await expect(section).toContainText('statistical ranks, not poll rankings');
     expect(await noOverflow(page)).toBe(true);
     await expect(teamScreen(page).locator('a.sched-row')).toHaveCount(12);
-    await page.screenshot({path:info.outputPath(`rankings-${width}${zoom?'-zoom200':''}.png`),fullPage:true,animations:'disabled'});
+    await page.screenshot({path:info.outputPath(`rankings-${width}${zoom?'-zoom200':''}.png`),fullPage:true,animations:'disabled',scale:'css'});
   });
 }
 // #189 scoring: genuine November 21 public team-reference yardage generations plus independently verified
