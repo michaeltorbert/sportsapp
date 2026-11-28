@@ -1,8 +1,8 @@
 "use client";
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, CloudOff, RefreshCw, Signal, Tv } from "lucide-react";
 import { dukeHidden, type DukePreferences } from "@/lib/duke-visibility";
-import { protectedAggregates, RANKING_ROWS, type ConversionCounts, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam } from "@/lib/team-season";
+import { protectedAggregates, RANKING_ROWS, turnoverDeadline, turnoverGate, type ConversionCounts, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam, type TurnoverSide } from "@/lib/team-season";
 // Relative, like the page's own import, so page tests bundle the real game screen helpers.
 import { gameDay } from "./game-screen";
 import { leadersHref } from "@/lib/leaders-browser";
@@ -123,6 +123,55 @@ function TeamDetails({ season }: { season: TeamSeason }) {
       </dl>
       <p className="rank-note">Defense allowed shows opponents’ first downs and third- and fourth-down conversions. Gross punting excludes return adjustments.{missing && " — means a value is unavailable."}{[details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(row => row?.attempted === 0) && " No conversion percentage is shown without an attempt."}{[details.fieldGoals.team, details.fieldGoals.opponents].some(row => row?.attempted === 0) && " No field goal percentage is shown without an attempt."}{[details.punting.team, details.punting.opponents].some(row => row?.punts === 0) && " No punting average is shown without a punt."}</p>
       <p className="team-fresh">Statistics checked {checkedTime(details.checkedAt)}. Source update time unknown.</p>
+    </>}
+  </section>;
+}
+/**
+ * #189 the wall clock for already displayed turnovers. It is re-read at the gate's next deadline (a kickoff,
+ * staleness, expiry or schedule age), when the page becomes visible again and on reconnect. No network request.
+ */
+function useTurnoverClock(deadline: (now: number) => number | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState !== "hidden") setNow(Date.now()); };
+    document.addEventListener("visibilitychange", refresh); window.addEventListener("online", refresh);
+    return () => { document.removeEventListener("visibilitychange", refresh); window.removeEventListener("online", refresh); };
+  }, []);
+  const next = deadline(now);
+  useEffect(() => {
+    if (next === null) return;
+    // Browsers clamp longer delays; the gate is simply re-read then.
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(2_000_000_000, Math.max(0, next - Date.now())));
+    return () => clearTimeout(timer);
+  }, [next, now]);
+  return now;
+}
+function TurnoverRow({ label, side, made }: { label: string; side: TurnoverSide | null; made: boolean }) {
+  return <div className="rank-row"><dt>{label}</dt><dd>
+    <div className="rank-cell"><span>Total</span>{side ? <b>{side.total}</b> : <small>Value unavailable</small>}</div>
+    {side && <div className="rank-cell"><span>From</span><small>{side.interceptions} {side.interceptions === 1 ? "interception" : "interceptions"} {made ? "made" : "thrown"}</small><small>{side.fumblesLost} {made ? "opponent " : ""}{side.fumblesLost === 1 ? "fumble" : "fumbles"} lost</small></div>}
+  </dd></div>;
+}
+/** Rendered only inside the existing aggregates gate (Duke protection and complete schedules). */
+function TeamTurnovers({ season, rawSeason }: { season: TeamSeason; rawSeason?: TeamSeason | null }) {
+  const turnovers = season.rankings?.turnovers ?? null, schedules = [season, rawSeason];
+  const now = useTurnoverClock(at => turnoverDeadline(turnovers, schedules, at));
+  const gate = turnoverGate(turnovers, schedules, now);
+  return <section className="team-block team-turnovers" aria-labelledby="team-turnovers-h"><h2 id="team-turnovers-h">Turnovers</h2>
+    {!gate.shown || !turnovers ? <div className="rank-state">
+      <strong>{gate.shown === false && gate.reason === "active" ? "Turnovers paused" : "Turnovers unavailable"}</strong>
+      <p>{gate.shown === false && gate.reason === "active" ? "A regular-season game is due, in progress or has an unconfirmed time. Totals return once a later check covers every final."
+        : gate.shown === false && gate.reason === "schedule" ? "They don’t yet match this team’s checked regular-season finals. The rest of this page is still available."
+        : "They couldn’t be loaded. The rest of this page is still available."}</p>
+    </div> : <>
+      <p className="rank-basis">{turnovers.year} regular season · {turnovers.games} completed {turnovers.games === 1 ? "game" : "games"}{gate.through && gameDay(gate.through) && <><br />Through {gameDay(gate.through)}</>}</p>
+      {gate.stale && <p className="rank-note">Refresh delayed — showing the last checked data.</p>}
+      <dl className="rank-list">
+        <TurnoverRow label="Giveaways" side={turnovers.giveaways} made={false} />
+        <TurnoverRow label="Takeaways" side={turnovers.takeaways} made />
+      </dl>
+      <p className="rank-note">Giveaways: interceptions thrown plus fumbles lost. Takeaways: opponents’ interceptions thrown plus fumbles lost.{(!turnovers.giveaways || !turnovers.takeaways) && " Unavailable values couldn’t be confirmed by CFBD’s matching opponent totals."}</p>
+      <p className="team-fresh">Turnovers checked {checkedTime(turnovers.acquiredAt)} from CollegeFootballData. Source update time unknown.</p>
     </>}
   </section>;
 }
@@ -264,6 +313,7 @@ export function TeamScreen({ teamId, season, rawSeason, pending, failed, online,
         {aggregates.shown && defense && <DefenseLeaders teamId={teamId} shortName={team.shortName} year={season.season.year} defense={defense} prefs={prefs} online={online} playerLink={playerLink} />}
         <section className="team-block" aria-labelledby="team-averages-h"><h2 id="team-averages-h">Season averages</h2>{averages}</section>
         {aggregates.shown && <TeamDetails season={season} />}
+        {aggregates.shown && <TeamTurnovers key={`${season.checkedAt}|${rawSeason?.checkedAt ?? ""}|${season.rankings?.turnovers?.acquiredAt ?? ""}`} season={season} rawSeason={rawSeason} />}
         {aggregates.shown && <TeamRankings season={season} />}
       </div>
       <div className="team-main">
