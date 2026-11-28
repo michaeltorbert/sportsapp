@@ -12,11 +12,13 @@ const PEN_TEXAS = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-p
 const PEN_UNC = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-penalties-unc-2026.json', import.meta.url), 'utf8'));
 const FG_TEXAS = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-field-goals-texas-2026.json', import.meta.url), 'utf8'));
 const FG_UNC = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-field-goals-unc-2026.json', import.meta.url), 'utf8'));
+const DRIVE_TEXAS = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-drive-texas-2026.json', import.meta.url), 'utf8'));
+const DRIVE_UNC = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-drive-unc-2026.json', import.meta.url), 'utf8'));
 const penaltyCategories = (raw, opponent = false) => opponent ? raw.results.opponent : raw.results.stats.categories;
 const penaltyCategory = (raw, opponent = false) => penaltyCategories(raw, opponent).find(c => c.name === 'miscellaneous');
 const penaltyStat = (raw, name, opponent = false) => penaltyCategory(raw, opponent).stats.find(s => s.name === name);
 const CHECKED = '2026-11-19T20:22:17.000Z';
-const expected = (year, made, thrown, sacksMade, sacksAllowed, offense, allowed, fourthOffense = null, fourthAllowed = null) => ({ year, seasonType: 2, checkedAt: CHECKED, interceptionsMade: made, interceptionsThrown: thrown, sacksMade, sacksAllowed, thirdDown: { offense: { converted: offense[0], attempted: offense[1] }, allowed: { converted: allowed[0], attempted: allowed[1] } }, fourthDown: { offense: fourthOffense, allowed: fourthAllowed }, penalties: { team: null, opponents: null }, fieldGoals: { team: null, opponents: null } });
+const expected = (year, made, thrown, sacksMade, sacksAllowed, offense, allowed, fourthOffense = null, fourthAllowed = null) => ({ year, seasonType: 2, checkedAt: CHECKED, interceptionsMade: made, interceptionsThrown: thrown, sacksMade, sacksAllowed, thirdDown: { offense: { converted: offense[0], attempted: offense[1] }, allowed: { converted: allowed[0], attempted: allowed[1] } }, fourthDown: { offense: fourthOffense, allowed: fourthAllowed }, penalties: { team: null, opponents: null }, fieldGoals: { team: null, opponents: null }, firstDowns: { offense: null, allowed: null }, punting: { team: null, opponents: null } });
 const categories = (raw, opponent = false) => opponent ? raw.results.opponent : raw.results.stats.categories;
 const category = (raw, name, opponent = false) => categories(raw, opponent).find(c => c.name === name);
 const stat = (raw, cat, name, opponent = false) => category(raw, cat, opponent).stats.find(s => s.name === name);
@@ -45,6 +47,38 @@ test('genuine November28 field goals retain counts and derive the expected rates
   assert.equal((texas.fieldGoals.opponents.made / texas.fieldGoals.opponents.attempted * 100).toFixed(1), '64.3');
   assert.equal((unc.fieldGoals.team.made / unc.fieldGoals.team.attempted * 100).toFixed(1), '58.8');
   assert.equal((unc.fieldGoals.opponents.made / unc.fieldGoals.opponents.attempted * 100).toFixed(1), '80.0');
+});
+test('genuine projected aggregate first downs and gross punting preserve source values for both sides', () => {
+  const texas = seasonDetails(DRIVE_TEXAS, '251', 2026, CHECKED), unc = seasonDetails(DRIVE_UNC, '153', 2026, CHECKED);
+  assert.deepEqual(texas.firstDowns, { offense: 237, allowed: 207 });
+  assert.deepEqual(texas.punting, { team: { punts: 50, yards: 2086 }, opponents: { punts: 65, yards: 2780 } });
+  assert.equal((texas.punting.team.yards / texas.punting.team.punts).toFixed(1), '41.7');
+  assert.equal((texas.punting.opponents.yards / texas.punting.opponents.punts).toFixed(1), '42.8');
+  assert.deepEqual(unc.firstDowns, { offense: 231, allowed: 231 });
+  assert.deepEqual(unc.punting, { team: { punts: 33, yards: 1363 }, opponents: { punts: 32, yards: 1273 } });
+  assert.equal((unc.punting.team.yards / unc.punting.team.punts).toFixed(1), '41.3');
+  assert.equal((unc.punting.opponents.yards / unc.punting.opponents.punts).toFixed(1), '39.8');
+});
+test('SYNTHETIC aggregate drive values fail independently, validate grouped counts, and never infer a subcategory sum', () => {
+  const wrongGross = structuredClone(DRIVE_TEXAS); stat(wrongGross, 'punting', 'grossAvgPuntYards').displayValue = '39.0';
+  assert.equal(seasonDetails(wrongGross, '251', 2026, CHECKED).punting.team, null);
+  assert.deepEqual(seasonDetails(wrongGross, '251', 2026, CHECKED).punting.opponents, { punts: 65, yards: 2780 });
+  const malformedGroup = structuredClone(DRIVE_TEXAS); stat(malformedGroup, 'punting', 'puntYards').displayValue = '20,86';
+  assert.equal(seasonDetails(malformedGroup, '251', 2026, CHECKED).punting.team, null);
+  const conflict = structuredClone(DRIVE_TEXAS); stat(conflict, 'miscellaneous', 'firstDowns').value = 236;
+  assert.equal(seasonDetails(conflict, '251', 2026, CHECKED).firstDowns.offense, null);
+  assert.equal(seasonDetails(conflict, '251', 2026, CHECKED).firstDowns.allowed, 207);
+  // UNC source aggregate is 231 although the separately published subcategories sum to 230.
+  assert.equal(seasonDetails(DRIVE_UNC, '153', 2026, CHECKED).firstDowns.allowed, 231);
+  const zero = structuredClone(DRIVE_TEXAS);
+  for (const name of ['punts', 'puntYards']) Object.assign(stat(zero, 'punting', name), { value: 0, displayValue: '0' });
+  Object.assign(stat(zero, 'punting', 'grossAvgPuntYards'), { value: 0, displayValue: '0.0' });
+  assert.deepEqual(seasonDetails(zero, '251', 2026, CHECKED).punting.team, { punts: 0, yards: 0 });
+  stat(zero, 'punting', 'grossAvgPuntYards').value = 1;
+  assert.equal(seasonDetails(zero, '251', 2026, CHECKED).punting.team, null, 'a nonzero supplied average with zero punts is contradictory');
+  const noDisplays = structuredClone(DRIVE_TEXAS);
+  for (const name of ['punts', 'puntYards']) delete stat(noDisplays, 'punting', name).displayValue;
+  assert.deepEqual(seasonDetails(noDisplays, '251', 2026, CHECKED).punting.team, { punts: 50, yards: 2086 });
 });
 test('SYNTHETIC field goal data validates count pairs and supplied rate corroboration independently', () => {
   const missing = structuredClone(FG_TEXAS); category(missing, 'kicking').stats = category(missing, 'kicking').stats.filter(s => s.name !== 'fieldGoalPct');

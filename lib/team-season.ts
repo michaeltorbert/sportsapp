@@ -33,6 +33,7 @@ export type SeasonLeaders = { year: number; seasonType: 2; checkedAt?: string; s
 export type ConversionCounts = { converted: number; attempted: number };
 export type FieldGoalCounts = { made: number; attempted: number };
 export type PenaltyTotals = { count: number; yards: number };
+export type PuntTotals = { punts: number; yards: number };
 export type SeasonDetails = {
   year: number; seasonType: 2; checkedAt: string;
   interceptionsMade: number | null; interceptionsThrown: number | null;
@@ -40,6 +41,8 @@ export type SeasonDetails = {
   thirdDown: { offense: ConversionCounts | null; allowed: ConversionCounts | null };
   fourthDown: { offense: ConversionCounts | null; allowed: ConversionCounts | null };
   fieldGoals: { team: FieldGoalCounts | null; opponents: FieldGoalCounts | null };
+  firstDowns: { offense: number | null; allowed: number | null };
+  punting: { team: PuntTotals | null; opponents: PuntTotals | null };
   penalties: { team: PenaltyTotals | null; opponents: PenaltyTotals | null };
 };
 const detailCount = z.number().int().min(0).max(10_000);
@@ -55,13 +58,18 @@ export function parseSeasonDetails(raw: unknown, year: number): SeasonDetails | 
   const thirdDown = value.thirdDown && typeof value.thirdDown === "object" && !Array.isArray(value.thirdDown) ? value.thirdDown as Record<string, unknown> : {};
   const fourthDown = value.fourthDown && typeof value.fourthDown === "object" && !Array.isArray(value.fourthDown) ? value.fourthDown as Record<string, unknown> : {};
   const fieldGoals = value.fieldGoals && typeof value.fieldGoals === "object" && !Array.isArray(value.fieldGoals) ? value.fieldGoals as Record<string, unknown> : {};
+  const firstDowns = value.firstDowns && typeof value.firstDowns === "object" && !Array.isArray(value.firstDowns) ? value.firstDowns as Record<string, unknown> : {};
+  const punting = value.punting && typeof value.punting === "object" && !Array.isArray(value.punting) ? value.punting as Record<string, unknown> : {};
   const conversions = (rows: Record<string, unknown>) => (side: string) => { const parsed = conversionSchema.safeParse(rows[side]); return parsed.success ? parsed.data : null; };
   const penaltySchema = z.object({ count: detailCount, yards: detailCount });
   const penaltyRows = value.penalties && typeof value.penalties === "object" && !Array.isArray(value.penalties) ? value.penalties as Record<string, unknown> : {};
   const penalty = (side: string) => { const parsed = penaltySchema.safeParse(penaltyRows[side]); return parsed.success ? parsed.data : null; };
   const fieldGoal = (side: string) => { const parsed = fieldGoalSchema.safeParse(fieldGoals[side]); return parsed.success ? parsed.data : null; };
-  const details: SeasonDetails = { ...identity.data, penalties: { team: penalty("team"), opponents: penalty("opponents") }, fieldGoals: { team: fieldGoal("team"), opponents: fieldGoal("opponents") }, interceptionsMade: count("interceptionsMade"), interceptionsThrown: count("interceptionsThrown"), sacksMade: count("sacksMade"), sacksAllowed: count("sacksAllowed"), thirdDown: { offense: conversions(thirdDown)("offense"), allowed: conversions(thirdDown)("allowed") }, fourthDown: { offense: conversions(fourthDown)("offense"), allowed: conversions(fourthDown)("allowed") } };
-  return [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed, details.penalties.team, details.penalties.opponents, details.fieldGoals.team, details.fieldGoals.opponents].some(value => value !== null) ? details : null;
+  const puntSchema = z.object({ punts: detailCount, yards: detailCount }).refine(row => row.punts > 0 || row.yards === 0);
+  const punt = (side: string) => { const parsed = puntSchema.safeParse(punting[side]); return parsed.success ? parsed.data : null; };
+  const firstDown = (side: string) => { const parsed = detailCount.safeParse(firstDowns[side]); return parsed.success ? parsed.data : null; };
+  const details: SeasonDetails = { ...identity.data, penalties: { team: penalty("team"), opponents: penalty("opponents") }, fieldGoals: { team: fieldGoal("team"), opponents: fieldGoal("opponents") }, firstDowns: { offense: firstDown("offense"), allowed: firstDown("allowed") }, punting: { team: punt("team"), opponents: punt("opponents") }, interceptionsMade: count("interceptionsMade"), interceptionsThrown: count("interceptionsThrown"), sacksMade: count("sacksMade"), sacksAllowed: count("sacksAllowed"), thirdDown: { offense: conversions(thirdDown)("offense"), allowed: conversions(thirdDown)("allowed") }, fourthDown: { offense: conversions(fourthDown)("offense"), allowed: conversions(fourthDown)("allowed") } };
+  return [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed, details.penalties.team, details.penalties.opponents, details.fieldGoals.team, details.fieldGoals.opponents, details.firstDowns.offense, details.firstDowns.allowed, details.punting.team, details.punting.opponents].some(value => value !== null) ? details : null;
 }
 export const RANKING_ROWS = [["totalYards", "Total yards"], ["netPassingYards", "Passing yards (net)"], ["rushingYards", "Rushing yards"]] as const;
 export const RANKING_KEYS = ["totalYards", "netPassingYards", "rushingYards", "totalYardsOpponent", "netPassingYardsOpponent", "rushingYardsOpponent"] as const;

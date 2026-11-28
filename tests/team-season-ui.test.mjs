@@ -249,14 +249,15 @@ const fourthRaw = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-f
 const { seasonDetails } = await import('./helpers.mjs').then(({ bundle }) => bundle('lib/team-season-server.ts'));
 const penaltyRaw = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-penalties-unc-2026.json', import.meta.url), 'utf8'));
 const fieldGoalRaw = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-field-goals-unc-2026.json', import.meta.url), 'utf8'));
-const detailRows = { ...seasonDetails(penaltyRaw, '153', 2026, '2026-11-28T17:53:27.767Z'), fieldGoals: seasonDetails(fieldGoalRaw, '153', 2026, '2026-11-28T17:53:27.767Z').fieldGoals };
+const driveRaw = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-drive-unc-2026.json', import.meta.url), 'utf8'));
+const detailRows = { ...seasonDetails(penaltyRaw, '153', 2026, '2026-11-28T17:53:27.767Z'), fieldGoals: seasonDetails(fieldGoalRaw, '153', 2026, '2026-11-28T17:53:27.767Z').fieldGoals, firstDowns: seasonDetails(driveRaw, '153', 2026, '2026-11-28T17:53:27.767Z').firstDowns, punting: seasonDetails(driveRaw, '153', 2026, '2026-11-28T17:53:27.767Z').punting };
 test('supported regular-season detail follows unchanged averages and precedes ranks with specific sides and units', () => {
   const s = season('153', { details: detailRows, rankings: rankRows, regular: { status: 'complete', entries: [] } });
   const html = render(s), words = text(html);
   assert.ok(html.indexOf('team-averages-h') < html.indexOf('team-detail-h'));
   assert.ok(html.indexOf('team-detail-h') < html.indexOf('team-rankings-h'));
-  assert.match(words, /Season detail 2026 regular season Interceptions, sacks and penalties are season totals\. Field goal rates use made and attempted field goals\. Interceptions Made 7 Thrown 9 Sacks Made 20 Allowed 27 Third-down conversions Offense 46\.5% 66 of 142 converted Defense allowed 44\.0% 70 of 159 converted Fourth-down conversions Offense 57\.9% 11 of 19 converted Defense allowed 43\.8% 14 of 32 converted Penalties Team 57 penalties 446 yards Opponents 61 penalties 560 yards Field goals Team 58\.8% 10 of 17 made Opponents 80\.0% 16 of 20 made/);
-  assert.match(words, /Defense allowed shows opponents’ third- and fourth-down conversions\./);
+  assert.match(words, /Season detail 2026 regular season Interceptions, sacks, first downs and penalties are season totals\. Interceptions Made 7 Thrown 9 Sacks Made 20 Allowed 27 Third-down conversions Offense 46\.5% 66 of 142 converted Defense allowed 44\.0% 70 of 159 converted Fourth-down conversions Offense 57\.9% 11 of 19 converted Defense allowed 43\.8% 14 of 32 converted Penalties Team 57 penalties 446 yards Opponents 61 penalties 560 yards Field goals Team 58\.8% 10 of 17 made Opponents 80\.0% 16 of 20 made First downs Offense 231 Defense allowed 231 Gross punting \(yards per punt\) Team 41\.3 33 punts Opponents 39\.8 32 punts/);
+  assert.match(words, /Defense allowed shows opponents’ first downs and third- and fourth-down conversions\. Gross punting excludes return adjustments\./);
   assert.match(words, /Statistics checked Nov 28, 12:53 PM ET\. Source update time unknown\./);
   assert.doesNotMatch(words, /Total turnovers|Fumbles/);
   assert.equal(scheduleLinks(html).length, 0);
