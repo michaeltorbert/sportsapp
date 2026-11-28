@@ -6,9 +6,10 @@ import { bundle } from './helpers.mjs';
 const { seasonDetails } = await bundle('lib/team-season-server.ts');
 const { parseTeamSeason, parseSeasonDetails } = await bundle('lib/team-season.ts');
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/espn-team-season-detail-${name}-2026.json`, import.meta.url), 'utf8'));
+const fourthFixture = name => JSON.parse(readFileSync(new URL(`./fixtures/espn-team-season-fourth-down-${name}-2026.json`, import.meta.url), 'utf8'));
 const TEXAS = fixture('texas'), UNC = fixture('unc');
 const CHECKED = '2026-11-19T20:22:17.000Z';
-const expected = (year, made, thrown, sacksMade, sacksAllowed, offense, allowed) => ({ year, seasonType: 2, checkedAt: CHECKED, interceptionsMade: made, interceptionsThrown: thrown, sacksMade, sacksAllowed, thirdDown: { offense: { converted: offense[0], attempted: offense[1] }, allowed: { converted: allowed[0], attempted: allowed[1] } } });
+const expected = (year, made, thrown, sacksMade, sacksAllowed, offense, allowed, fourthOffense = null, fourthAllowed = null) => ({ year, seasonType: 2, checkedAt: CHECKED, interceptionsMade: made, interceptionsThrown: thrown, sacksMade, sacksAllowed, thirdDown: { offense: { converted: offense[0], attempted: offense[1] }, allowed: { converted: allowed[0], attempted: allowed[1] } }, fourthDown: { offense: fourthOffense, allowed: fourthAllowed } });
 const categories = (raw, opponent = false) => opponent ? raw.results.opponent : raw.results.stats.categories;
 const category = (raw, name, opponent = false) => categories(raw, opponent).find(c => c.name === name);
 const stat = (raw, cat, name, opponent = false) => category(raw, cat, opponent).stats.find(s => s.name === name);
@@ -21,6 +22,14 @@ test('genuine November19 regular-season detail has verified direction and count/
   assert.equal((d.thirdDown.offense.converted / d.thirdDown.offense.attempted * 100).toFixed(1), '46.4');
   assert.equal((d.thirdDown.allowed.converted / d.thirdDown.allowed.attempted * 100).toFixed(1), '43.6');
   assert.ok(!JSON.stringify(d).match(/fumble|takeaway|giveaway|turnover/i));
+});
+test('genuine November28 fourth-down projections match both current ESPN team samples', () => {
+  const texas = seasonDetails(fourthFixture('texas'), '251', 2026, '2026-11-28T17:53:27.647Z');
+  const unc = seasonDetails(fourthFixture('unc'), '153', 2026, '2026-11-28T17:53:27.767Z');
+  assert.deepEqual(texas.fourthDown, { offense: { converted: 10, attempted: 16 }, allowed: { converted: 13, attempted: 27 } });
+  assert.deepEqual(unc.fourthDown, { offense: { converted: 11, attempted: 19 }, allowed: { converted: 14, attempted: 32 } });
+  assert.deepEqual(texas.thirdDown, { offense: { converted: 69, attempted: 169 }, allowed: { converted: 59, attempted: 183 } });
+  assert.deepEqual(unc.thirdDown, { offense: { converted: 66, attempted: 142 }, allowed: { converted: 70, attempted: 159 } });
 });
 test('SYNTHETIC wrong status/team/source year/requested year/type rejects only optional detail', () => {
   for (const change of [r => r.status = 'error', r => r.team.id = '251', r => r.season.year = 2025, r => r.requestedSeason.year = 2025, r => r.season.type = 3, r => r.requestedSeason.type = 3]) {
@@ -67,6 +76,18 @@ test('SYNTHETIC conversion arithmetic and supplied percent disagreement fail by 
   for (const name of ['thirdDownConvs', 'thirdDownAttempts', 'thirdDownConvPct']) Object.assign(stat(zero, 'miscellaneous', name), { value: 0, displayValue: '0' });
   assert.deepEqual(seasonDetails(zero, '153', 2026, CHECKED).thirdDown.offense, { converted: 0, attempted: 0 });
 });
+test('SYNTHETIC fourth-down malformed, absent and zero-attempt values remain independent by side', () => {
+  const raw = structuredClone(fourthFixture('texas'));
+  Object.assign(stat(raw, 'miscellaneous', 'fourthDownConvs'), { value: 17, displayValue: '17' });
+  const badOffense = seasonDetails(raw, '251', 2026, CHECKED).fourthDown;
+  assert.equal(badOffense.offense, null); assert.deepEqual(badOffense.allowed, { converted: 13, attempted: 27 });
+  const missingAttempt = structuredClone(fourthFixture('texas'));
+  category(missingAttempt, 'miscellaneous').stats = category(missingAttempt, 'miscellaneous').stats.filter(s => s.name !== 'fourthDownAttempts');
+  assert.equal(seasonDetails(missingAttempt, '251', 2026, CHECKED).fourthDown.offense, null);
+  const zero = structuredClone(fourthFixture('texas'));
+  for (const name of ['fourthDownConvs', 'fourthDownAttempts', 'fourthDownConvPct']) Object.assign(stat(zero, 'miscellaneous', name), { value: 0, displayValue: '0' });
+  assert.deepEqual(seasonDetails(zero, '251', 2026, CHECKED).fourthDown.offense, { converted: 0, attempted: 0 });
+});
 test('client validates optional detail independently by identity and field without discarding original v1 season', () => {
   // SYNTHETIC transport envelope: genuine new detail with a deliberately empty complete schedule.
   const details = seasonDetails(UNC, '153', 2026, CHECKED);
@@ -76,6 +97,9 @@ test('client validates optional detail independently by identity and field witho
     const parsed = parseTeamSeason({ ...base, details: invalid }, '153'); assert.equal(parsed.record, '5-5'); assert.equal(parsed.details, null);
   }
   assert.deepEqual(parseTeamSeason({ ...base, details }, '153').details, details);
+  const oldDetail = { ...details }; delete oldDetail.fourthDown;
+  const oldParsed = parseTeamSeason({ ...base, details: oldDetail }, '153').details;
+  assert.deepEqual(oldParsed.fourthDown, { offense: null, allowed: null }, 'previous detail payloads remain readable');
   const invalid = structuredClone(details); invalid.sacksMade = -1; invalid.interceptionsMade = '7'; invalid.thirdDown.offense.converted = 126;
   const d = parseTeamSeason({ ...base, details: invalid }, '153').details;
   assert.equal(d.sacksMade, null); assert.equal(d.interceptionsMade, null); assert.equal(d.thirdDown.offense, null); assert.equal(d.sacksAllowed, 26); assert.deepEqual(d.thirdDown.allowed, { converted: 65, attempted: 149 });

@@ -245,16 +245,17 @@ test('#189 S4 SYNTHETIC raw started hidden Duke game withholds every aggregate e
 
 // Genuine November19 detail projection; base Duke schedule below is explicitly SYNTHETIC usage.
 const detailRaw = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-detail-unc-2026.json', import.meta.url), 'utf8'));
+const fourthRaw = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-fourth-down-unc-2026.json', import.meta.url), 'utf8'));
 const { seasonDetails } = await import('./helpers.mjs').then(({ bundle }) => bundle('lib/team-season-server.ts'));
-const detailRows = seasonDetails(detailRaw, '153', 2026, '2026-11-19T20:22:17.000Z');
+const detailRows = seasonDetails(fourthRaw, '153', 2026, '2026-11-28T17:53:27.767Z');
 test('supported regular-season detail follows unchanged averages and precedes ranks with specific sides and units', () => {
   const s = season('153', { details: detailRows, rankings: rankRows, regular: { status: 'complete', entries: [] } });
   const html = render(s), words = text(html);
   assert.ok(html.indexOf('team-averages-h') < html.indexOf('team-detail-h'));
   assert.ok(html.indexOf('team-detail-h') < html.indexOf('team-rankings-h'));
-  assert.match(words, /Season detail 2026 regular season Interceptions and sacks are season totals\. Interceptions Made 7 Thrown 7 Sacks Made 19 Allowed 26 Third-down conversions Offense 46\.4% 58 of 125 converted Defense allowed 43\.6% 65 of 149 converted/);
-  assert.match(words, /Defense allowed shows opponents’ third-down conversions\./);
-  assert.match(words, /Statistics checked Nov 19, 3:22 PM ET\. Source update time unknown\./);
+  assert.match(words, /Season detail 2026 regular season Interceptions and sacks are season totals\. Interceptions Made 7 Thrown 9 Sacks Made 20 Allowed 27 Third-down conversions Offense 46\.5% 66 of 142 converted Defense allowed 44\.0% 70 of 159 converted Fourth-down conversions Offense 57\.9% 11 of 19 converted Defense allowed 43\.8% 14 of 32 converted/);
+  assert.match(words, /Defense allowed shows opponents’ third- and fourth-down conversions\./);
+  assert.match(words, /Statistics checked Nov 28, 12:53 PM ET\. Source update time unknown\./);
   assert.doesNotMatch(words, /Total turnovers|Fumbles/);
   assert.equal(scheduleLinks(html).length, 0);
 });
@@ -269,7 +270,7 @@ test('SYNTHETIC partial and zero-attempt detail is explicit without turning unkn
 });
 test('SYNTHETIC every aggregate gate reason removes detail title, values, metadata and accessible markup', () => {
   const full = season('150', { details: detailRows });
-  const sentinel = /team-season-detail|team-detail-h|46\.4%|43\.6%|58 of 125|65 of 149|Statistics checked Nov 19/;
+  const sentinel = /team-season-detail|team-detail-h|46\.5%|44\.0%|57\.9%|43\.8%|66 of 142|70 of 159|11 of 19|14 of 32|Statistics checked Nov 28/;
   for (const [s, p] of [[full, null], [full, prefs({ rules: [{ from: 0, mode: 'hide' }] })], [{ ...full, regular: { status: 'unavailable' } }, prefs()], [{ ...full, postseason: { status: 'unavailable' } }, prefs()]]) assert.doesNotMatch(render(s, { p }), sentinel);
   const opponent = season('153', { details: detailRows });
   const shared = opponent.regular.entries.find(e => e.game.id === SHARED); Object.assign(shared.game, { state: 'final', started: true });

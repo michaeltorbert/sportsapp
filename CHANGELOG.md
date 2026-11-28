@@ -1,5 +1,10 @@
 # Saturday Signal releases
 
+## 1.29.3 · 2026-11-28
+
+- Add fourth-down conversions for offense and defense allowed to team-season detail, using the existing team statistics response and validating each side's supplied counts and percentage independently. Show the converted/attempted counts, retain zero-attempt counts without inventing a percentage, and keep missing values explicit. Existing third-down statistics and all other team-season behavior stay in place.
+- Verified the source fields against current 2026 regular-season ESPN team responses for Texas and North Carolina. The underlying source update time remains unknown; the displayed check time is the response acquisition time.
+
 ## 1.29.2 · 2026-11-24
 
 - Add a separate authenticated operator route, `POST /api/internal/team-rankings-recovery` (same `CFBD_REFRESH_TOKEN`, empty body, no query; auth before any storage or source access), for one controlled rankings recovery after a failed daily attempt. It never acts as the daily primary: it requires today's consumed daily marker, no shared denial, no same-day or malformed snapshot, an unused shared recovery marker (the same one the 17:00 UTC scheduled recovery uses) and a strict valid same-day membership-502 receipt. It reserves that marker before any source call, never mints or renews a receipt, and runs the unchanged three-read publisher once.
