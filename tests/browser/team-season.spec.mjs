@@ -620,8 +620,8 @@ test('SYNTHETIC partial/zero-attempt and unavailable detail preserves good cells
   serveCandidate(harness, () => candidate);
   await harness.open({ path: '/?team=251', waitForScores: false }); await verifyFixtureMute(page);
   const section = teamScreen(page).locator('.team-season-detail');
-  await expect(section).toContainText('0 of 0 converted'); await expect(section).not.toContainText('0.0%');
-  await expect(section).toContainText('No conversion percentage is shown without an attempt.');
+  await expect(section).toContainText('0 of 0 converted'); await expect(section.locator('.rank-cell b').filter({ hasText: /^0\.0%$/ })).toHaveCount(0);
+  await expect(section).toContainText('No conversion percentage is shown without an attempt.'); await expect(section).toContainText('No field goal percentage is shown without an attempt.');
   await expect(section.locator('.rank-cell b')).toHaveText(['7', '9', '—', '27', '—', '44.0%', '—', '43.8%', '57 penalties', '61 penalties', '—', '80.0%']);
   await expect(section.locator('.rank-cell small')).toHaveText(['0 of 0 converted', '70 of 159 converted', '0 of 0 converted', '14 of 32 converted', '446 yards', '560 yards', '0 of 0 made', '16 of 20 made']);
   await expect(teamScreen(page).locator('.team-averages')).toBeVisible();
