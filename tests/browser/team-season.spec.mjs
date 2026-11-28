@@ -586,7 +586,8 @@ test('incomplete Duke schedule omits ranking values and methodology from all ren
 const DETAIL_CHECKED = '2026-11-28T17:53:27.647Z';
 const fourthCapture = name => JSON.parse(readFileSync(new URL(`../fixtures/espn-team-season-penalties-${name}-2026.json`, import.meta.url), 'utf8'));
 const fieldGoalCapture = name => JSON.parse(readFileSync(new URL(`../fixtures/espn-team-season-field-goals-${name}-2026.json`, import.meta.url), 'utf8'));
-const combineDetails = (name, teamId) => ({ ...seasonDetails(fourthCapture(name), teamId, 2026, DETAIL_CHECKED), fieldGoals: seasonDetails(fieldGoalCapture(name), teamId, 2026, DETAIL_CHECKED).fieldGoals });
+const driveCapture = name => JSON.parse(readFileSync(new URL(`../fixtures/espn-team-season-drive-${name}-2026.json`, import.meta.url), 'utf8'));
+const combineDetails = (name, teamId) => ({ ...seasonDetails(fourthCapture(name), teamId, 2026, DETAIL_CHECKED), fieldGoals: seasonDetails(fieldGoalCapture(name), teamId, 2026, DETAIL_CHECKED).fieldGoals, firstDowns: seasonDetails(driveCapture(name), teamId, 2026, DETAIL_CHECKED).firstDowns, punting: seasonDetails(driveCapture(name), teamId, 2026, DETAIL_CHECKED).punting });
 const TEXAS_FULL_DETAILS = combineDetails('texas', '251');
 const UNC_FULL_DETAILS = combineDetails('unc', '153');
 for (const [width, zoom] of [[320, false], [390, false], [390, true]]) {
@@ -598,19 +599,19 @@ for (const [width, zoom] of [[320, false], [390, false], [390, true]]) {
     if (zoom) await page.addStyleTag({ content: ZOOM });
     const section = teamScreen(page).locator('.team-season-detail');
     await expect(section).toContainText('2026 regular season');
-    await expect(section.locator('.rank-row dt')).toHaveText(['Interceptions', 'Sacks', 'Third-down conversions', 'Fourth-down conversions', 'Penalties', 'Field goals']);
-    await expect(section.locator('.rank-cell > span')).toHaveText(['Made', 'Thrown', 'Made', 'Allowed', 'Offense', 'Defense allowed', 'Offense', 'Defense allowed', 'Team', 'Opponents', 'Team', 'Opponents']);
-    await expect(section.locator('.rank-cell b')).toHaveText(['11', '11', '35', '33', '40.8%', '32.2%', '62.5%', '48.1%', '77 penalties', '81 penalties', '95.5%', '64.3%']);
-    await expect(section.locator('.rank-cell small')).toHaveText(['69 of 169 converted', '59 of 183 converted', '10 of 16 converted', '13 of 27 converted', '718 yards', '702 yards', '21 of 22 made', '18 of 28 made']);
+    await expect(section.locator('.rank-row dt')).toHaveText(['Interceptions', 'Sacks', 'Third-down conversions', 'Fourth-down conversions', 'Penalties', 'Field goals', 'First downs', 'Gross punting (yards per punt)']);
+    await expect(section.locator('.rank-cell > span')).toHaveText(['Made', 'Thrown', 'Made', 'Allowed', 'Offense', 'Defense allowed', 'Offense', 'Defense allowed', 'Team', 'Opponents', 'Team', 'Opponents', 'Offense', 'Defense allowed', 'Team', 'Opponents']);
+    await expect(section.locator('.rank-cell b')).toHaveText(['11', '11', '35', '33', '40.8%', '32.2%', '62.5%', '48.1%', '77 penalties', '81 penalties', '95.5%', '64.3%', '237', '207', '41.7', '42.8']);
+    await expect(section.locator('.rank-cell small')).toHaveText(['69 of 169 converted', '59 of 183 converted', '10 of 16 converted', '13 of 27 converted', '718 yards', '702 yards', '21 of 22 made', '18 of 28 made', '50 punts', '65 punts']);
     const avg = await teamScreen(page).locator('[aria-labelledby="team-averages-h"]').boundingBox(), added = await section.boundingBox(), rank = await teamScreen(page).locator('.team-rankings').boundingBox();
     expect(avg.y + avg.height).toBeLessThanOrEqual(added.y + 1); expect(added.y + added.height).toBeLessThanOrEqual(rank.y + 1);
     expect(await noOverflow(page)).toBe(true);
     expect(overlaps(await textBoxes(section.locator('.rank-row dt, .rank-cell')))).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`season-detail-${width}${zoom ? '-zoom200' : ''}.png`), fullPage: true, animations: 'disabled' });
+    await section.screenshot({ path: info.outputPath(`season-detail-${width}${zoom ? '-zoom200' : ''}.png`), animations: 'disabled' });
     await teamScreen(page).locator('a.sched-row').first().click(); await expect(gameScreen(page)).toBeVisible();
     await gameScreen(page).getByRole('button', { name: 'Back to Texas schedule' }).click();
-    await expect(teamScreen(page).locator('.team-season-detail .rank-cell b')).toHaveText(['11', '11', '35', '33', '40.8%', '32.2%', '62.5%', '48.1%', '77 penalties', '81 penalties', '95.5%', '64.3%']);
-    await page.reload(); await expect(teamScreen(page).locator('.team-season-detail')).toContainText('13 of 27 converted'); await expect(teamScreen(page).locator('.team-season-detail .rank-cell b')).toHaveText(['11', '11', '35', '33', '40.8%', '32.2%', '62.5%', '48.1%', '77 penalties', '81 penalties', '95.5%', '64.3%']);
+    await expect(teamScreen(page).locator('.team-season-detail .rank-cell b')).toHaveText(['11', '11', '35', '33', '40.8%', '32.2%', '62.5%', '48.1%', '77 penalties', '81 penalties', '95.5%', '64.3%', '237', '207', '41.7', '42.8']);
+    await page.reload(); await expect(teamScreen(page).locator('.team-season-detail')).toContainText('13 of 27 converted'); await expect(teamScreen(page).locator('.team-season-detail .rank-cell b')).toHaveText(['11', '11', '35', '33', '40.8%', '32.2%', '62.5%', '48.1%', '77 penalties', '81 penalties', '95.5%', '64.3%', '237', '207', '41.7', '42.8']);
   });
 }
 test('SYNTHETIC partial/zero-attempt and unavailable detail preserves good cells and original averages', async ({ page, harness }) => {
@@ -622,8 +623,8 @@ test('SYNTHETIC partial/zero-attempt and unavailable detail preserves good cells
   const section = teamScreen(page).locator('.team-season-detail');
   await expect(section).toContainText('0 of 0 converted'); await expect(section.locator('.rank-cell b').filter({ hasText: /^0\.0%$/ })).toHaveCount(0);
   await expect(section).toContainText('No conversion percentage is shown without an attempt.'); await expect(section).toContainText('No field goal percentage is shown without an attempt.');
-  await expect(section.locator('.rank-cell b')).toHaveText(['7', '9', '—', '27', '—', '44.0%', '—', '43.8%', '57 penalties', '61 penalties', '—', '80.0%']);
-  await expect(section.locator('.rank-cell small')).toHaveText(['0 of 0 converted', '70 of 159 converted', '0 of 0 converted', '14 of 32 converted', '446 yards', '560 yards', '0 of 0 made', '16 of 20 made']);
+  await expect(section.locator('.rank-cell b')).toHaveText(['7', '9', '—', '27', '—', '44.0%', '—', '43.8%', '57 penalties', '61 penalties', '—', '80.0%', '231', '231', '41.3', '39.8']);
+  await expect(section.locator('.rank-cell small')).toHaveText(['0 of 0 converted', '70 of 159 converted', '0 of 0 converted', '14 of 32 converted', '446 yards', '560 yards', '0 of 0 made', '16 of 20 made', '33 punts', '32 punts']);
   await expect(teamScreen(page).locator('.team-averages')).toBeVisible();
   candidate = { ...TEXAS_SEASON, details: { year: 2025, seasonType: 2 } }; await page.reload();
   await expect(section).toContainText('Season detail unavailable'); await expect(teamScreen(page).locator('.team-averages')).toBeVisible();

@@ -100,13 +100,17 @@ function FieldGoalValue({ side, value }: { side: string; value: { made: number; 
   const percentage = value && value.attempted > 0 ? `${(value.made / value.attempted * 100).toFixed(1)}%` : null;
   return <div className="rank-cell"><span>{side}</span>{value ? <><b><Value value={percentage} /></b><small>{value.made} of {value.attempted} made</small></> : <b><Value value={null} /></b>}</div>;
 }
+function PuntValue({ side, value }: { side: string; value: { punts: number; yards: number } | null }) {
+  const average = value && value.punts > 0 ? (value.yards / value.punts).toFixed(1) : null;
+  return <div className="rank-cell"><span>{side}</span><b><Value value={average} /></b>{value && <small>{value.punts} {value.punts === 1 ? "punt" : "punts"}</small>}</div>;
+}
 function TeamDetails({ season }: { season: TeamSeason }) {
   const details = season.details;
   const count = (value: number | null) => value === null ? null : String(value);
-  const missing = details && [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed, details.penalties.team, details.penalties.opponents, details.fieldGoals.team, details.fieldGoals.opponents].some(value => value === null);
+  const missing = details && [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed, details.penalties.team, details.penalties.opponents, details.fieldGoals.team, details.fieldGoals.opponents, details.firstDowns.offense, details.firstDowns.allowed, details.punting.team, details.punting.opponents].some(value => value === null);
   return <section className="team-block team-season-detail" aria-labelledby="team-detail-h"><h2 id="team-detail-h">Season detail</h2>
     {!details ? <div className="rank-state"><strong>Season detail unavailable</strong><p>It couldn’t be loaded. The rest of this page is still available.</p></div> : <>
-      <p className="rank-basis">{details.year} regular season<br />Interceptions, sacks and penalties are season totals. Field goal rates use made and attempted field goals.</p>
+      <p className="rank-basis">{details.year} regular season<br />Interceptions, sacks, first downs and penalties are season totals.</p>
       <dl className="rank-list">
         <div className="rank-row"><dt>Interceptions</dt><dd><DetailValue side="Made" value={count(details.interceptionsMade)} /><DetailValue side="Thrown" value={count(details.interceptionsThrown)} /></dd></div>
         <div className="rank-row"><dt>Sacks</dt><dd><DetailValue side="Made" value={count(details.sacksMade)} /><DetailValue side="Allowed" value={count(details.sacksAllowed)} /></dd></div>
@@ -114,8 +118,10 @@ function TeamDetails({ season }: { season: TeamSeason }) {
         <div className="rank-row"><dt>Fourth-down conversions</dt><dd><ConversionValue side="Offense" row={details.fourthDown.offense} /><ConversionValue side="Defense allowed" row={details.fourthDown.allowed} /></dd></div>
         <div className="rank-row"><dt>Penalties</dt><dd><PenaltyValue side="Team" value={details.penalties.team} /><PenaltyValue side="Opponents" value={details.penalties.opponents} /></dd></div>
         <div className="rank-row"><dt>Field goals</dt><dd><FieldGoalValue side="Team" value={details.fieldGoals.team} /><FieldGoalValue side="Opponents" value={details.fieldGoals.opponents} /></dd></div>
+        <div className="rank-row"><dt>First downs</dt><dd><DetailValue side="Offense" value={count(details.firstDowns.offense)} /><DetailValue side="Defense allowed" value={count(details.firstDowns.allowed)} /></dd></div>
+        <div className="rank-row"><dt>Gross punting (yards per punt)</dt><dd><PuntValue side="Team" value={details.punting.team} /><PuntValue side="Opponents" value={details.punting.opponents} /></dd></div>
       </dl>
-      <p className="rank-note">Defense allowed shows opponents’ third- and fourth-down conversions.{missing && " — means a value is unavailable."}{[details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(row => row?.attempted === 0) && " No conversion percentage is shown without an attempt."}{[details.fieldGoals.team, details.fieldGoals.opponents].some(row => row?.attempted === 0) && " No field goal percentage is shown without an attempt."}</p>
+      <p className="rank-note">Defense allowed shows opponents’ first downs and third- and fourth-down conversions. Gross punting excludes return adjustments.{missing && " — means a value is unavailable."}{[details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(row => row?.attempted === 0) && " No conversion percentage is shown without an attempt."}{[details.fieldGoals.team, details.fieldGoals.opponents].some(row => row?.attempted === 0) && " No field goal percentage is shown without an attempt."}{[details.punting.team, details.punting.opponents].some(row => row?.punts === 0) && " No punting average is shown without a punt."}</p>
       <p className="team-fresh">Statistics checked {checkedTime(details.checkedAt)}. Source update time unknown.</p>
     </>}
   </section>;

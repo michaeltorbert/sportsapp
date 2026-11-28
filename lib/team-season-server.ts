@@ -140,6 +140,40 @@ function detailNumber(categories: unknown, category: string, name: string, perce
   });
   return { present: true, value: values.every(n => n !== null && n === values[0]) ? values[0] : null };
 }
+/** Punting totals accept plain or correctly grouped digits without loosening other stat parsers. */
+function puntNumber(categories: unknown, name: string): DetailNumber {
+  const matches = array(categories).map(object).filter(c => c.name === "punting");
+  if (!matches.length) return { present: false, value: null };
+  if (matches.length !== 1 || !Array.isArray(matches[0].stats)) return { present: true, value: null };
+  const stats = array(matches[0].stats).map(object).filter(stat => stat.name === name);
+  if (!stats.length) return { present: false, value: null };
+  const values = stats.map(stat => {
+    const n = stat.value, display = text(stat.displayValue, 16);
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > 10_000) return null;
+    if (stat.displayValue !== undefined && (!display || !/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(display) || Number(display.replaceAll(",", "")) !== n)) return null;
+    return n;
+  });
+  return { present: true, value: values.every(n => n !== null && n === values[0]) ? values[0] : null };
+}
+function puntSide(categories: unknown) {
+  const punts = puntNumber(categories, "punts"), yards = puntNumber(categories, "puntYards");
+  const gross = detailNumber(categories, "punting", "grossAvgPuntYards", true);
+  const combinedCategory = array(categories).map(object).filter(c => c.name === "punting");
+  const combinedStats = combinedCategory.length === 1 && Array.isArray(combinedCategory[0].stats) ? array(combinedCategory[0].stats).map(object).filter(stat => stat.name === "totalPuntsYards") : [];
+  if (punts.value === null || yards.value === null || (punts.value === 0 && yards.value !== 0)) return null;
+  // ESPN's reported gross average is rounded for display; allow half a unit at its displayed precision.
+  const grossStats = combinedCategory.length === 1 && Array.isArray(combinedCategory[0].stats) ? array(combinedCategory[0].stats).map(object).filter(stat => stat.name === "grossAvgPuntYards") : [];
+  const grossDisplay = grossStats.length === 1 ? text(grossStats[0].displayValue, 16) : null;
+  const grossPrecision = grossDisplay?.split(".")[1]?.length ?? 0;
+  const grossTolerance = .5 * 10 ** -grossPrecision + .00001;
+  if (gross.present && (gross.value === null || (punts.value === 0 ? gross.value !== 0 : Math.abs(gross.value - yards.value / punts.value) > grossTolerance))) return null;
+  if (combinedStats.length && combinedStats.some(stat => {
+    const display = text(stat.displayValue, 32);
+    const match = display?.match(/^(\d+)-((?:\d+|\d{1,3}(?:,\d{3})+))$/);
+    return !match || Number(match[1]) !== punts.value || Number(match[2].replaceAll(",", "")) !== yards.value;
+  })) return null;
+  return { punts: punts.value, yards: yards.value };
+}
 /** Supported regular-season counts and conversion pairs from the already fetched statistics body. */
 export function seasonDetails(raw: unknown, teamId: string, year: number, checkedAt: string): SeasonDetails | null {
   const body = object(raw), requested = object(body.requestedSeason), sourceSeason = object(body.season), results = object(body.results);
@@ -184,15 +218,20 @@ export function seasonDetails(raw: unknown, teamId: string, year: number, checke
     if (percent.present && (percent.value === null || Math.abs(percent.value - calculated) > .02)) return null;
     return { made: made.value, attempted: attempted.value };
   };
+  const firstDown = (categories: unknown) => {
+    const value = detailNumber(categories, "miscellaneous", "firstDowns");
+    return value.value;
+  };
   const details: SeasonDetails = {
     year, seasonType: 2, checkedAt, penalties: { team: penalties(own), opponents: penalties(opponent), }, fieldGoals: { team: fieldGoals(own), opponents: fieldGoals(opponent) },
+    firstDowns: { offense: firstDown(own), allowed: firstDown(opponent) }, punting: { team: puntSide(own), opponents: puntSide(opponent) },
     interceptionsMade: corroborated("defensiveInterceptions", "interceptions", "passing"),
     interceptionsThrown: corroborated("passing", "interceptions", "defensiveInterceptions"),
     sacksMade: corroborated("defensive", "sacks", "passing"), sacksAllowed: corroborated("passing", "sacks", "defensive"),
     thirdDown: { offense: conversions(own, "third"), allowed: conversions(opponent, "third") },
     fourthDown: { offense: conversions(own, "fourth"), allowed: conversions(opponent, "fourth") },
   };
-  return [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed, details.penalties.team, details.penalties.opponents, details.fieldGoals.team, details.fieldGoals.opponents].some(value => value !== null) ? details : null;
+  return [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed, details.penalties.team, details.penalties.opponents, details.fieldGoals.team, details.fieldGoals.opponents, details.firstDowns.offense, details.firstDowns.allowed, details.punting.team, details.punting.opponents].some(value => value !== null) ? details : null;
 }
 
 export type TeamSeasonResult = { status: 200; season: TeamSeason } | { status: 502 | 503; error: string; retryAfter: number };

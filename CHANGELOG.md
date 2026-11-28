@@ -1,5 +1,10 @@
 # Saturday Signal releases
 
+## 1.29.6 · 2026-11-28
+
+- Add aggregate first downs for offense and defense allowed, plus gross yards per punt and punt counts for the team and opponents, to regular-season team detail. Missing or conflicting values remain unavailable; zero punts show no average.
+- Verified the displayed aggregates against captured Texas and North Carolina source responses. Gross punting uses total punt yards divided by punts and excludes return adjustments; broader #189/#181 remain open.
+
 ## 1.29.5 · 2026-11-28
 
 - Add regular-season field goals to team season detail, showing made/attempted counts and a percentage derived from those counts for the team and opponents. Supplied ESPN percentages are corroboration only; incomplete or conflicting count pairs stay unavailable.
