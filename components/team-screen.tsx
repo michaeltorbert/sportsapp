@@ -93,18 +93,22 @@ function DetailValue({ side, value, extra }: { side: string; value: string | nul
 function ConversionValue({ side, row }: { side: string; row: ConversionCounts | null }) {
   return <DetailValue side={side} value={row && row.attempted > 0 ? `${(row.converted / row.attempted * 100).toFixed(1)}%` : null} extra={row ? `${row.converted} of ${row.attempted} converted` : undefined} />;
 }
+function PenaltyValue({ side, value }: { side: string; value: { count: number; yards: number } | null }) {
+  return <div className="rank-cell"><span>{side}</span>{value ? <><b>{value.count} {value.count === 1 ? "penalty" : "penalties"}</b><small>{value.yards} {value.yards === 1 ? "yard" : "yards"}</small></> : <b><Value value={null} /></b>}</div>;
+}
 function TeamDetails({ season }: { season: TeamSeason }) {
   const details = season.details;
   const count = (value: number | null) => value === null ? null : String(value);
-  const missing = details && [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(value => value === null);
+  const missing = details && [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed, details.penalties.team, details.penalties.opponents].some(value => value === null);
   return <section className="team-block team-season-detail" aria-labelledby="team-detail-h"><h2 id="team-detail-h">Season detail</h2>
     {!details ? <div className="rank-state"><strong>Season detail unavailable</strong><p>It couldn’t be loaded. The rest of this page is still available.</p></div> : <>
-      <p className="rank-basis">{details.year} regular season<br />Interceptions and sacks are season totals.</p>
+      <p className="rank-basis">{details.year} regular season<br />Interceptions, sacks and penalties are season totals.</p>
       <dl className="rank-list">
         <div className="rank-row"><dt>Interceptions</dt><dd><DetailValue side="Made" value={count(details.interceptionsMade)} /><DetailValue side="Thrown" value={count(details.interceptionsThrown)} /></dd></div>
         <div className="rank-row"><dt>Sacks</dt><dd><DetailValue side="Made" value={count(details.sacksMade)} /><DetailValue side="Allowed" value={count(details.sacksAllowed)} /></dd></div>
         <div className="rank-row"><dt>Third-down conversions</dt><dd><ConversionValue side="Offense" row={details.thirdDown.offense} /><ConversionValue side="Defense allowed" row={details.thirdDown.allowed} /></dd></div>
         <div className="rank-row"><dt>Fourth-down conversions</dt><dd><ConversionValue side="Offense" row={details.fourthDown.offense} /><ConversionValue side="Defense allowed" row={details.fourthDown.allowed} /></dd></div>
+        <div className="rank-row"><dt>Penalties</dt><dd><PenaltyValue side="Team" value={details.penalties.team} /><PenaltyValue side="Opponents" value={details.penalties.opponents} /></dd></div>
       </dl>
       <p className="rank-note">Defense allowed shows opponents’ third- and fourth-down conversions.{missing && " — means a value is unavailable."}{[details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(row => row?.attempted === 0) && " No conversion percentage is shown without an attempt."}</p>
       <p className="team-fresh">Statistics checked {checkedTime(details.checkedAt)}. Source update time unknown.</p>
