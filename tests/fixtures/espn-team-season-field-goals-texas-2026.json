@@ -1,0 +1,62 @@
+{
+  "status": "success",
+  "requestedSeason": {
+    "year": 2026,
+    "type": 2
+  },
+  "season": {
+    "year": 2026,
+    "type": 2
+  },
+  "team": {
+    "id": "251"
+  },
+  "results": {
+    "stats": {
+      "categories": [
+        {
+          "name": "kicking",
+          "stats": [
+            {
+              "name": "fieldGoalsMade",
+              "value": 21.0,
+              "displayValue": "21"
+            },
+            {
+              "name": "fieldGoalAttempts",
+              "value": 22.0,
+              "displayValue": "22"
+            },
+            {
+              "name": "fieldGoalPct",
+              "value": 95.454544,
+              "displayValue": "95.5"
+            }
+          ]
+        }
+      ]
+    },
+    "opponent": [
+      {
+        "name": "kicking",
+        "stats": [
+          {
+            "name": "fieldGoalsMade",
+            "value": 18.0,
+            "displayValue": "18"
+          },
+          {
+            "name": "fieldGoalAttempts",
+            "value": 28.0,
+            "displayValue": "28"
+          },
+          {
+            "name": "fieldGoalPct",
+            "value": 64.28571,
+            "displayValue": "64.3"
+          }
+        ]
+      }
+    ]
+  }
+}

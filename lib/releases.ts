@@ -1,5 +1,6 @@
-export const VERSION = "1.29.4";
+export const VERSION = "1.29.5";
 export const releases = [
+  { version: "1.29.5", date: "November 28, 2026", changes: "Team season detail now shows field goals made and attempted, with percentages calculated from those counts for the team and opponents. Supplied rates are checked as corroboration. Existing statistics and Duke spoiler protection remain in place." },
   { version: "1.29.4", date: "November 28, 2026", changes: "Team season detail now shows regular-season penalties and penalty yards separately for the team and opponents. Incomplete or conflicting values stay unavailable. Existing statistics and Duke spoiler protection remain in place." },
   { version: "1.29.3", date: "November 28, 2026", changes: "Team season detail now shows fourth-down conversions for offense and defense allowed, with percentages and converted/attempted counts when supplied. Missing values stay clear, and zero attempts never show a rate. Existing third-down stats, schedules, rankings, leader data and Duke spoiler protection stay in place." },
   { version: "1.29.2", date: "November 24, 2026", changes: "Team rankings can make one controlled recovery refresh after a failed daily attempt, without changing the daily limit." },
