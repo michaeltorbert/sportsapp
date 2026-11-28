@@ -73,6 +73,7 @@ test('SYNTHETIC aggregate drive values fail independently, validate grouped coun
   const zero = structuredClone(DRIVE_TEXAS);
   for (const name of ['punts', 'puntYards']) Object.assign(stat(zero, 'punting', name), { value: 0, displayValue: '0' });
   Object.assign(stat(zero, 'punting', 'grossAvgPuntYards'), { value: 0, displayValue: '0.0' });
+  stat(zero, 'punting', 'totalPuntsYards').displayValue = '0-0';
   assert.deepEqual(seasonDetails(zero, '251', 2026, CHECKED).punting.team, { punts: 0, yards: 0 });
   stat(zero, 'punting', 'grossAvgPuntYards').value = 1;
   assert.equal(seasonDetails(zero, '251', 2026, CHECKED).punting.team, null, 'a nonzero supplied average with zero punts is contradictory');
