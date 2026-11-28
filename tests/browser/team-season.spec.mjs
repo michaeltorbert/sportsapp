@@ -607,7 +607,7 @@ for (const [width, zoom] of [[320, false], [390, false], [390, true]]) {
     expect(avg.y + avg.height).toBeLessThanOrEqual(added.y + 1); expect(added.y + added.height).toBeLessThanOrEqual(rank.y + 1);
     expect(await noOverflow(page)).toBe(true);
     expect(overlaps(await textBoxes(section.locator('.rank-row dt, .rank-cell')))).toEqual([]);
-    await page.screenshot({ path: info.outputPath(`season-detail-${width}${zoom ? '-zoom200' : ''}.png`), fullPage: true, animations: 'disabled' });
+    await section.screenshot({ path: info.outputPath(`season-detail-${width}${zoom ? '-zoom200' : ''}.png`), animations: 'disabled' });
     await teamScreen(page).locator('a.sched-row').first().click(); await expect(gameScreen(page)).toBeVisible();
     await gameScreen(page).getByRole('button', { name: 'Back to Texas schedule' }).click();
     await expect(teamScreen(page).locator('.team-season-detail .rank-cell b')).toHaveText(['11', '11', '35', '33', '40.8%', '32.2%', '62.5%', '48.1%', '77 penalties', '81 penalties', '95.5%', '64.3%', '237', '207', '41.7', '42.8']);
