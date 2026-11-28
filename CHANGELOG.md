@@ -1,5 +1,11 @@
 # Saturday Signal releases
 
+## 1.29.4 · 2026-11-28
+
+- Add regular-season penalties and penalty yards to team season detail, showing totals separately for the team and opponents. The values use the existing ESPN team statistics response; malformed or incomplete sides stay unavailable.
+- Verified both sides against captured current Texas and North Carolina responses. Underlying source update time remains unknown.
+
+
 ## 1.29.3 · 2026-11-28
 
 - Add fourth-down conversions for offense and defense allowed to team-season detail, using the existing team statistics response and validating each side's supplied counts and percentage independently. Show the converted/attempted counts, retain zero-attempt counts without inventing a percentage, and keep missing values explicit. Existing third-down statistics and all other team-season behavior stay in place.

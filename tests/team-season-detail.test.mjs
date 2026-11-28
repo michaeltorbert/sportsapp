@@ -8,8 +8,13 @@ const { parseTeamSeason, parseSeasonDetails } = await bundle('lib/team-season.ts
 const fixture = name => JSON.parse(readFileSync(new URL(`./fixtures/espn-team-season-detail-${name}-2026.json`, import.meta.url), 'utf8'));
 const fourthFixture = name => JSON.parse(readFileSync(new URL(`./fixtures/espn-team-season-fourth-down-${name}-2026.json`, import.meta.url), 'utf8'));
 const TEXAS = fixture('texas'), UNC = fixture('unc');
+const PEN_TEXAS = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-penalties-texas-2026.json', import.meta.url), 'utf8'));
+const PEN_UNC = JSON.parse(readFileSync(new URL('./fixtures/espn-team-season-penalties-unc-2026.json', import.meta.url), 'utf8'));
+const penaltyCategories = (raw, opponent = false) => opponent ? raw.results.opponent : raw.results.stats.categories;
+const penaltyCategory = (raw, opponent = false) => penaltyCategories(raw, opponent).find(c => c.name === 'miscellaneous');
+const penaltyStat = (raw, name, opponent = false) => penaltyCategory(raw, opponent).stats.find(s => s.name === name);
 const CHECKED = '2026-11-19T20:22:17.000Z';
-const expected = (year, made, thrown, sacksMade, sacksAllowed, offense, allowed, fourthOffense = null, fourthAllowed = null) => ({ year, seasonType: 2, checkedAt: CHECKED, interceptionsMade: made, interceptionsThrown: thrown, sacksMade, sacksAllowed, thirdDown: { offense: { converted: offense[0], attempted: offense[1] }, allowed: { converted: allowed[0], attempted: allowed[1] } }, fourthDown: { offense: fourthOffense, allowed: fourthAllowed } });
+const expected = (year, made, thrown, sacksMade, sacksAllowed, offense, allowed, fourthOffense = null, fourthAllowed = null) => ({ year, seasonType: 2, checkedAt: CHECKED, interceptionsMade: made, interceptionsThrown: thrown, sacksMade, sacksAllowed, thirdDown: { offense: { converted: offense[0], attempted: offense[1] }, allowed: { converted: allowed[0], attempted: allowed[1] } }, fourthDown: { offense: fourthOffense, allowed: fourthAllowed }, penalties: { team: null, opponents: null } });
 const categories = (raw, opponent = false) => opponent ? raw.results.opponent : raw.results.stats.categories;
 const category = (raw, name, opponent = false) => categories(raw, opponent).find(c => c.name === name);
 const stat = (raw, cat, name, opponent = false) => category(raw, cat, opponent).stats.find(s => s.name === name);
@@ -22,6 +27,28 @@ test('genuine November19 regular-season detail has verified direction and count/
   assert.equal((d.thirdDown.offense.converted / d.thirdDown.offense.attempted * 100).toFixed(1), '46.4');
   assert.equal((d.thirdDown.allowed.converted / d.thirdDown.allowed.attempted * 100).toFixed(1), '43.6');
   assert.ok(!JSON.stringify(d).match(/fumble|takeaway|giveaway|turnover/i));
+});
+test('genuine November28 penalties are independently captured and point to committing side', () => {
+  const texas = seasonDetails(PEN_TEXAS, '251', 2026, CHECKED);
+  const unc = seasonDetails(PEN_UNC, '153', 2026, CHECKED);
+  assert.deepEqual(texas.penalties, { team: { count: 77, yards: 718 }, opponents: { count: 81, yards: 702 } });
+  assert.deepEqual(unc.penalties, { team: { count: 57, yards: 446 }, opponents: { count: 61, yards: 560 } });
+});
+test('SYNTHETIC penalties validate each side independently and require separate count and yard values', () => {
+  const missing = structuredClone(PEN_TEXAS); penaltyCategory(missing).stats = penaltyCategory(missing).stats.filter(s => s.name !== 'totalPenaltyYards');
+  assert.equal(seasonDetails(missing, '251', 2026, CHECKED).penalties.team, null);
+  assert.deepEqual(seasonDetails(missing, '251', 2026, CHECKED).penalties.opponents, { count: 81, yards: 702 });
+  for (const bad of [-1, .5, NaN, Infinity, '7', 10_001]) {
+    const raw = structuredClone(PEN_TEXAS); penaltyStat(raw, 'totalPenalties').value = bad;
+    assert.equal(seasonDetails(raw, '251', 2026, CHECKED).penalties.team, null);
+    assert.deepEqual(seasonDetails(raw, '251', 2026, CHECKED).penalties.opponents, { count: 81, yards: 702 });
+  }
+  const conflicting = structuredClone(PEN_TEXAS); penaltyStat(conflicting, 'totalPenaltiesYards').displayValue = '77-717';
+  assert.equal(seasonDetails(conflicting, '251', 2026, CHECKED).penalties.team, null);
+  const noCorroborator = structuredClone(PEN_TEXAS); penaltyCategory(noCorroborator).stats = penaltyCategory(noCorroborator).stats.filter(s => s.name !== 'totalPenaltiesYards');
+  assert.deepEqual(seasonDetails(noCorroborator, '251', 2026, CHECKED).penalties.team, { count: 77, yards: 718 });
+  const zero = structuredClone(PEN_TEXAS); for (const n of ['totalPenalties', 'totalPenaltyYards']) Object.assign(penaltyStat(zero, n), { value: 0, displayValue: '0' }); penaltyStat(zero, 'totalPenaltiesYards').displayValue = '0-0';
+  assert.deepEqual(seasonDetails(zero, '251', 2026, CHECKED).penalties.team, { count: 0, yards: 0 });
 });
 test('genuine November28 fourth-down projections match both current ESPN team samples', () => {
   const texas = seasonDetails(fourthFixture('texas'), '251', 2026, '2026-11-28T17:53:27.647Z');
