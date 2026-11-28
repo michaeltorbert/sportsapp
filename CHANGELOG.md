@@ -1,5 +1,11 @@
 # Saturday Signal releases
 
+## 1.29.5 · 2026-11-28
+
+- Add regular-season field goals to team season detail, showing made/attempted counts and a percentage derived from those counts for the team and opponents. Supplied ESPN percentages are corroboration only; incomplete or conflicting count pairs stay unavailable.
+- Verified the counts against captured current Texas and North Carolina responses. Existing statistics and Duke spoiler protection remain in place; the underlying source update time remains unknown.
+
+
 ## 1.29.4 · 2026-11-28
 
 - Add regular-season penalties and penalty yards to team season detail, showing totals separately for the team and opponents. The values use the existing ESPN team statistics response; malformed or incomplete sides stay unavailable.

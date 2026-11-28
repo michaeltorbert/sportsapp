@@ -1,0 +1,561 @@
+{
+  "status": "success",
+  "results": {
+    "stats": {
+      "id": "0",
+      "name": "Season",
+      "abbreviation": "Season",
+      "categories": [
+        {
+          "name": "kicking",
+          "displayName": "Kicking",
+          "abbreviation": "kick",
+          "stats": [
+            {
+              "name": "fieldGoalsMade",
+              "displayName": "Field Goal Made",
+              "shortDisplayName": "FGM",
+              "description": "The number of times a field goal is made.",
+              "abbreviation": "FGM",
+              "value": 10.0,
+              "displayValue": "10"
+            },
+            {
+              "name": "fieldGoalAttempts",
+              "displayName": "Field Goal Attempts",
+              "shortDisplayName": "FGA",
+              "description": "The number of times a field goal is attempted.",
+              "abbreviation": "FGA",
+              "value": 17.0,
+              "displayValue": "17",
+              "perGameValue": 1.0,
+              "perGameDisplayValue": "1"
+            },
+            {
+              "name": "fieldGoalPct",
+              "displayName": "Field Goal Percentage",
+              "shortDisplayName": "FG%",
+              "description": "The percentage of field goals attempted that are made.",
+              "abbreviation": "FG%",
+              "value": 58.823532,
+              "displayValue": "58.8",
+              "perGameValue": 37.87900161743164,
+              "perGameDisplayValue": "37.879"
+            },
+            {
+              "name": "longFieldGoalMade",
+              "displayName": "Long Field Goal Made",
+              "shortDisplayName": "LFGM",
+              "description": "The distance of the longest field goal made.",
+              "abbreviation": "LNG",
+              "value": 39.0,
+              "displayValue": "39",
+              "perGameValue": 17.0,
+              "perGameDisplayValue": "17"
+            },
+            {
+              "name": "fieldGoalAttempts1_19",
+              "displayName": "Field Goal Attempts 1-19",
+              "shortDisplayName": "FGA 1-19",
+              "description": "The number of field goals attempted from 1-19 yards.",
+              "abbreviation": "FGA 1-19",
+              "value": 0.0,
+              "displayValue": "0"
+            },
+            {
+              "name": "fieldGoalAttempts20_29",
+              "displayName": "Field Goal Attempts 20-29",
+              "shortDisplayName": "FGA 20-29",
+              "description": "The number of field goals attempted from 20-29 yards.",
+              "abbreviation": "FGA 20-29",
+              "value": 8.0,
+              "displayValue": "8"
+            },
+            {
+              "name": "fieldGoalAttempts30_39",
+              "displayName": "Field Goal Attempts 30-39",
+              "shortDisplayName": "FGA 30-39",
+              "description": "The number of field goals attempted from 30-39 yards.",
+              "abbreviation": "FGA 30-39",
+              "value": 5.0,
+              "displayValue": "5"
+            },
+            {
+              "name": "fieldGoalAttempts40_49",
+              "displayName": "Field Goal Attempts 40-49",
+              "shortDisplayName": "FGA 40-49",
+              "description": "The number of field goals attempted from 40-49 yards.",
+              "abbreviation": "FGA 40-49",
+              "value": 4.0,
+              "displayValue": "4"
+            },
+            {
+              "name": "fieldGoalAttempts50",
+              "displayName": "Field Goal Attempts 50+",
+              "shortDisplayName": "FGA 50+",
+              "description": "The number of field goals attempted from 50+ yards.",
+              "abbreviation": "FGA 50+",
+              "value": 0.0,
+              "displayValue": "0"
+            },
+            {
+              "name": "extraPointsMade",
+              "displayName": "Extra Points Made",
+              "shortDisplayName": "XPM",
+              "description": "The number of extra point attempts made.",
+              "abbreviation": "XPM",
+              "value": 32.0,
+              "displayValue": "32",
+              "perGameValue": 2.0,
+              "perGameDisplayValue": "2"
+            },
+            {
+              "name": "extraPointAttempts",
+              "displayName": "Extra Point Attempts",
+              "shortDisplayName": "XPA",
+              "description": "The number of extra point attempts.",
+              "abbreviation": "XPA",
+              "value": 33.0,
+              "displayValue": "33",
+              "perGameValue": 3.0,
+              "perGameDisplayValue": "3"
+            },
+            {
+              "name": "extraPointPct",
+              "displayName": "Extra Point Percentage",
+              "shortDisplayName": "XP%",
+              "description": "The percentage of extra point attempts that are converted.",
+              "abbreviation": "XP%",
+              "value": 96.969696,
+              "displayValue": "97.0",
+              "perGameValue": 96.97000122070312,
+              "perGameDisplayValue": "96.97"
+            },
+            {
+              "name": "fieldGoalsMade1_19",
+              "displayName": "Field Goals Made 1-19",
+              "shortDisplayName": "FGM 1-19",
+              "description": "The number of field goals made from 1-19 yards.",
+              "abbreviation": "FGM 1-19",
+              "value": 0.0,
+              "displayValue": "0"
+            },
+            {
+              "name": "fieldGoalsMade20_29",
+              "displayName": "Field Goals Made 20-29",
+              "shortDisplayName": "FGM 20-29",
+              "description": "The number of field goals made from 20-29 yards.",
+              "abbreviation": "FGM 20-29",
+              "value": 7.0,
+              "displayValue": "7"
+            },
+            {
+              "name": "fieldGoalsMade30_39",
+              "displayName": "Field Goals Made 30-39",
+              "shortDisplayName": "FGM 30-39",
+              "description": "The number of field goals made from 30-39 yards.",
+              "abbreviation": "FGM 30-39",
+              "value": 3.0,
+              "displayValue": "3"
+            },
+            {
+              "name": "fieldGoalsMade40_49",
+              "displayName": "Field Goals Made 40-49",
+              "shortDisplayName": "FGM 40-49",
+              "description": "The number of field goals made from 40-49 yards.",
+              "abbreviation": "FGM 40-49",
+              "value": 0.0,
+              "displayValue": "0"
+            },
+            {
+              "name": "fieldGoalsMade50",
+              "displayName": "Field Goals Made 50+",
+              "shortDisplayName": "FGM 50+",
+              "description": "The number of field goals made from 50+ yards.",
+              "abbreviation": "50+",
+              "value": 0.0,
+              "displayValue": "0"
+            },
+            {
+              "name": "totalKickingPoints",
+              "displayName": "Total Kicking Points",
+              "shortDisplayName": "TP",
+              "description": "The number of total points earned kicking.",
+              "abbreviation": "PTS",
+              "value": 62.0,
+              "displayValue": "62",
+              "perGameValue": 5.0,
+              "perGameDisplayValue": "5"
+            },
+            {
+              "name": "teamGamesPlayed",
+              "displayName": "Team Games Played",
+              "shortDisplayName": "GP",
+              "description": "The numbers of team games played.",
+              "abbreviation": "GP",
+              "value": 11.0,
+              "displayValue": "11"
+            },
+            {
+              "name": "touchbackPct",
+              "displayName": "Touchback Percentage",
+              "shortDisplayName": "TB%",
+              "description": "The percentage of kickoffs that are touchbacks.",
+              "abbreviation": "TB%",
+              "value": 54.71698,
+              "displayValue": "55",
+              "perGameValue": 55.77899932861328,
+              "perGameDisplayValue": "55.779"
+            },
+            {
+              "name": "avgKickoffReturnYards",
+              "displayName": "Average Kickoff Return Yards",
+              "shortDisplayName": "YDS/KR",
+              "description": "The average number of yards per kickoff return.",
+              "abbreviation": "YDS/KR",
+              "value": 0.0,
+              "displayValue": "0.0",
+              "perGameValue": 16.36400032043457,
+              "perGameDisplayValue": "16.364"
+            },
+            {
+              "name": "kickoffReturnYards",
+              "displayName": "Kickoff Return Yards",
+              "shortDisplayName": "KRYDS",
+              "description": "The total amount of yardage of kick returns.",
+              "abbreviation": "KRYDS",
+              "value": 0.0,
+              "displayValue": "0",
+              "perGameValue": 17.0,
+              "perGameDisplayValue": "17"
+            },
+            {
+              "name": "kickoffReturns",
+              "displayName": "Kickoff Returns",
+              "shortDisplayName": "KR",
+              "description": "The number of times a kickoff was returned.",
+              "abbreviation": "KR",
+              "value": 0.0,
+              "displayValue": "0"
+            },
+            {
+              "name": "totalKickoffYards",
+              "displayName": "Kickoffs: Total",
+              "description": "Kickoffs: Total",
+              "abbreviation": "KOT",
+              "displayValue": "0-0"
+            },
+            {
+              "name": "totalGoalsVsAttemps",
+              "displayName": "FG: Good-Attempts",
+              "description": "FG: Good-Attempts",
+              "abbreviation": "G-ATT",
+              "displayValue": "10-17"
+            }
+          ]
+        }
+      ]
+    },
+    "opponent": [
+      {
+        "name": "kicking",
+        "displayName": "Kicking",
+        "abbreviation": "kick",
+        "stats": [
+          {
+            "name": "fieldGoalsMade",
+            "displayName": "Field Goal Made",
+            "shortDisplayName": "FGM",
+            "description": "The number of times a field goal is made.",
+            "abbreviation": "FGM",
+            "value": 16.0,
+            "displayValue": "16",
+            "rank": 12,
+            "rankDisplayValue": "Tied-12th"
+          },
+          {
+            "name": "fieldGoalAttempts",
+            "displayName": "Field Goal Attempts",
+            "shortDisplayName": "FGA",
+            "description": "The number of times a field goal is attempted.",
+            "abbreviation": "FGA",
+            "value": 20.0,
+            "displayValue": "20",
+            "rank": 12,
+            "rankDisplayValue": "Tied-12th"
+          },
+          {
+            "name": "fieldGoalPct",
+            "displayName": "Field Goal Percentage",
+            "shortDisplayName": "FG%",
+            "description": "The percentage of field goals attempted that are made.",
+            "abbreviation": "FG%",
+            "value": 80.0,
+            "displayValue": "80.0",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "longFieldGoalMade",
+            "displayName": "Long Field Goal Made",
+            "shortDisplayName": "LFGM",
+            "description": "The distance of the longest field goal made.",
+            "abbreviation": "LNG",
+            "value": 49.0,
+            "displayValue": "49",
+            "rank": 5,
+            "rankDisplayValue": "Tied-5th"
+          },
+          {
+            "name": "fieldGoalAttempts1_19",
+            "displayName": "Field Goal Attempts 1-19",
+            "shortDisplayName": "FGA 1-19",
+            "description": "The number of field goals attempted from 1-19 yards.",
+            "abbreviation": "FGA 1-19",
+            "value": 0.0,
+            "displayValue": "0",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "fieldGoalAttempts20_29",
+            "displayName": "Field Goal Attempts 20-29",
+            "shortDisplayName": "FGA 20-29",
+            "description": "The number of field goals attempted from 20-29 yards.",
+            "abbreviation": "FGA 20-29",
+            "value": 5.0,
+            "displayValue": "5",
+            "rank": 12,
+            "rankDisplayValue": "Tied-12th"
+          },
+          {
+            "name": "fieldGoalAttempts30_39",
+            "displayName": "Field Goal Attempts 30-39",
+            "shortDisplayName": "FGA 30-39",
+            "description": "The number of field goals attempted from 30-39 yards.",
+            "abbreviation": "FGA 30-39",
+            "value": 6.0,
+            "displayValue": "6",
+            "rank": 9,
+            "rankDisplayValue": "Tied-9th"
+          },
+          {
+            "name": "fieldGoalAttempts40_49",
+            "displayName": "Field Goal Attempts 40-49",
+            "shortDisplayName": "FGA 40-49",
+            "description": "The number of field goals attempted from 40-49 yards.",
+            "abbreviation": "FGA 40-49",
+            "value": 8.0,
+            "displayValue": "8",
+            "rank": 15,
+            "rankDisplayValue": "Tied-15th"
+          },
+          {
+            "name": "fieldGoalAttempts50",
+            "displayName": "Field Goal Attempts 50+",
+            "shortDisplayName": "FGA 50+",
+            "description": "The number of field goals attempted from 50+ yards.",
+            "abbreviation": "FGA 50+",
+            "value": 1.0,
+            "displayValue": "1",
+            "rank": 3,
+            "rankDisplayValue": "Tied-3rd"
+          },
+          {
+            "name": "extraPointsMade",
+            "displayName": "Extra Points Made",
+            "shortDisplayName": "XPM",
+            "description": "The number of extra point attempts made.",
+            "abbreviation": "XPM",
+            "value": 26.0,
+            "displayValue": "26",
+            "rank": 6,
+            "rankDisplayValue": "6th"
+          },
+          {
+            "name": "extraPointAttempts",
+            "displayName": "Extra Point Attempts",
+            "shortDisplayName": "XPA",
+            "description": "The number of extra point attempts.",
+            "abbreviation": "XPA",
+            "value": 27.0,
+            "displayValue": "27",
+            "rank": 6,
+            "rankDisplayValue": "Tied-6th"
+          },
+          {
+            "name": "extraPointPct",
+            "displayName": "Extra Point Percentage",
+            "shortDisplayName": "XP%",
+            "description": "The percentage of extra point attempts that are converted.",
+            "abbreviation": "XP%",
+            "value": 96.296295,
+            "displayValue": "96.3",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "fieldGoalsMade1_19",
+            "displayName": "Field Goals Made 1-19",
+            "shortDisplayName": "FGM 1-19",
+            "description": "The number of field goals made from 1-19 yards.",
+            "abbreviation": "FGM 1-19",
+            "value": 0.0,
+            "displayValue": "0",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "fieldGoalsMade20_29",
+            "displayName": "Field Goals Made 20-29",
+            "shortDisplayName": "FGM 20-29",
+            "description": "The number of field goals made from 20-29 yards.",
+            "abbreviation": "FGM 20-29",
+            "value": 5.0,
+            "displayValue": "5",
+            "rank": 12,
+            "rankDisplayValue": "Tied-12th"
+          },
+          {
+            "name": "fieldGoalsMade30_39",
+            "displayName": "Field Goals Made 30-39",
+            "shortDisplayName": "FGM 30-39",
+            "description": "The number of field goals made from 30-39 yards.",
+            "abbreviation": "FGM 30-39",
+            "value": 6.0,
+            "displayValue": "6",
+            "rank": 12,
+            "rankDisplayValue": "Tied-12th"
+          },
+          {
+            "name": "fieldGoalsMade40_49",
+            "displayName": "Field Goals Made 40-49",
+            "shortDisplayName": "FGM 40-49",
+            "description": "The number of field goals made from 40-49 yards.",
+            "abbreviation": "FGM 40-49",
+            "value": 5.0,
+            "displayValue": "5",
+            "rank": 11,
+            "rankDisplayValue": "Tied-11th"
+          },
+          {
+            "name": "fieldGoalsMade50",
+            "displayName": "Field Goals Made 50+",
+            "shortDisplayName": "FGM 50+",
+            "description": "The number of field goals made from 50+ yards.",
+            "abbreviation": "50+",
+            "value": 0.0,
+            "displayValue": "0",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "totalKickingPoints",
+            "displayName": "Total Kicking Points",
+            "shortDisplayName": "TP",
+            "description": "The number of total points earned kicking.",
+            "abbreviation": "PTS",
+            "value": 74.0,
+            "displayValue": "74",
+            "rank": 11,
+            "rankDisplayValue": "Tied-11th"
+          },
+          {
+            "name": "teamGamesPlayed",
+            "displayName": "Team Games Played",
+            "shortDisplayName": "GP",
+            "description": "The numbers of team games played.",
+            "abbreviation": "GP",
+            "value": 11.0,
+            "displayValue": "11",
+            "rank": 131,
+            "rankDisplayValue": "Tied-131st"
+          },
+          {
+            "name": "touchbackPct",
+            "displayName": "Touchback Percentage",
+            "shortDisplayName": "TB%",
+            "description": "The percentage of kickoffs that are touchbacks.",
+            "abbreviation": "TB%",
+            "value": 64.28571,
+            "displayValue": "64",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "avgKickoffReturnYards",
+            "displayName": "Average Kickoff Return Yards",
+            "shortDisplayName": "YDS/KR",
+            "description": "The average number of yards per kickoff return.",
+            "abbreviation": "YDS/KR",
+            "value": 0.0,
+            "displayValue": "0.0",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "kickoffReturnYards",
+            "displayName": "Kickoff Return Yards",
+            "shortDisplayName": "KRYDS",
+            "description": "The total amount of yardage of kick returns.",
+            "abbreviation": "KRYDS",
+            "value": 0.0,
+            "displayValue": "0",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "kickoffReturns",
+            "displayName": "Kickoff Returns",
+            "shortDisplayName": "KR",
+            "description": "The number of times a kickoff was returned.",
+            "abbreviation": "KR",
+            "value": 0.0,
+            "displayValue": "0",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "totalKickoffYards",
+            "displayName": "Kickoffs: Total",
+            "description": "Kickoffs: Total",
+            "abbreviation": "KOT",
+            "displayValue": "0-0"
+          },
+          {
+            "name": "totalGoalsVsAttemps",
+            "displayName": "FG: Good-Attempts",
+            "description": "FG: Good-Attempts",
+            "abbreviation": "G-ATT",
+            "displayValue": "16-20"
+          }
+        ]
+      }
+    ]
+  },
+  "season": {
+    "year": 2026,
+    "type": 2,
+    "name": "Regular Season",
+    "displayName": "2026"
+  },
+  "requestedSeason": {
+    "year": 2026,
+    "type": 2,
+    "name": "Regular Season",
+    "displayName": "2026",
+    "qualifiedPostSeason": false
+  },
+  "team": {
+    "id": "153",
+    "abbreviation": "UNC",
+    "location": "North Carolina",
+    "name": "Tar Heels",
+    "displayName": "North Carolina Tar Heels",
+    "color": "7bafd4",
+    "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/153.png",
+    "recordSummary": "6-6",
+    "seasonSummary": "2026",
+    "standingSummary": "9th in ACC"
+  }
+}
