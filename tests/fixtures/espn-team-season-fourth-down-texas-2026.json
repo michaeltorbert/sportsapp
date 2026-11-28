@@ -1,0 +1,293 @@
+{
+  "status": "success",
+  "team": {
+    "id": "251",
+    "abbreviation": "TEX",
+    "location": "Texas",
+    "name": "Longhorns",
+    "displayName": "Texas Longhorns",
+    "color": "af5c37",
+    "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/251.png",
+    "recordSummary": "10-2",
+    "seasonSummary": "2026",
+    "standingSummary": "2nd in SEC"
+  },
+  "requestedSeason": {
+    "year": 2026,
+    "type": 2,
+    "name": "Regular Season",
+    "displayName": "2026",
+    "qualifiedPostSeason": false
+  },
+  "season": {
+    "year": 2026,
+    "type": 2,
+    "name": "Regular Season",
+    "displayName": "2026"
+  },
+  "results": {
+    "stats": {
+      "categories": [
+        {
+          "name": "passing",
+          "displayName": "Passing",
+          "abbreviation": "pass",
+          "stats": [
+            {
+              "name": "interceptions",
+              "displayName": "Interceptions",
+              "shortDisplayName": "INT",
+              "description": "The number of passes thrown that were intercepted by the opposing team.",
+              "abbreviation": "INT",
+              "value": 11,
+              "displayValue": "11"
+            },
+            {
+              "name": "sacks",
+              "displayName": "Total Sacks",
+              "shortDisplayName": "Sacks",
+              "description": "The total number of sacks.",
+              "abbreviation": "SACK",
+              "value": 33,
+              "displayValue": "33"
+            }
+          ]
+        },
+        {
+          "name": "miscellaneous",
+          "displayName": "Miscellaneous",
+          "abbreviation": "misc",
+          "stats": [
+            {
+              "name": "thirdDownConvs",
+              "displayName": "Third Down Conversions",
+              "shortDisplayName": "3RDC",
+              "description": "The number of 3rd down conversions.",
+              "abbreviation": "3RDC",
+              "value": 69,
+              "displayValue": "69"
+            },
+            {
+              "name": "thirdDownAttempts",
+              "displayName": "Third Down Attempts",
+              "shortDisplayName": "3RDA",
+              "description": "The number of 3rd down attempts.",
+              "abbreviation": "3RDA",
+              "value": 169,
+              "displayValue": "169"
+            },
+            {
+              "name": "thirdDownConvPct",
+              "displayName": "3rd down %",
+              "shortDisplayName": "3RDC%",
+              "description": "The percentage of 3rd downs that are converted.",
+              "abbreviation": "3RDC%",
+              "value": 40.828403,
+              "displayValue": "40.83"
+            },
+            {
+              "name": "fourthDownConvs",
+              "displayName": "Fourth Down Conversions",
+              "shortDisplayName": "4THC",
+              "description": "The number of times a fourth down is converted.",
+              "abbreviation": "4THC",
+              "value": 10,
+              "displayValue": "10"
+            },
+            {
+              "name": "fourthDownAttempts",
+              "displayName": "First Downs Attempts",
+              "shortDisplayName": "FDA",
+              "description": "The number of attempts at getting a first down.",
+              "abbreviation": "FDA",
+              "value": 16,
+              "displayValue": "16"
+            },
+            {
+              "name": "fourthDownConvPct",
+              "displayName": "4th down %",
+              "shortDisplayName": "4THC%",
+              "description": "The percentage of fourth down attempts that are converted.",
+              "abbreviation": "4THC%",
+              "value": 62.5,
+              "displayValue": "62.50"
+            }
+          ]
+        },
+        {
+          "name": "defensive",
+          "displayName": "Defense",
+          "abbreviation": "def",
+          "stats": [
+            {
+              "name": "sacks",
+              "displayName": "Sacks",
+              "shortDisplayName": "Sacks",
+              "description": "The total number of sacks.",
+              "abbreviation": "SACK",
+              "value": 35,
+              "displayValue": "35"
+            }
+          ]
+        },
+        {
+          "name": "defensiveInterceptions",
+          "displayName": "Defensive Interceptions",
+          "abbreviation": "defint",
+          "stats": [
+            {
+              "name": "interceptions",
+              "displayName": "Interceptions",
+              "shortDisplayName": "Interceptions",
+              "description": "The total number of interceptions.",
+              "abbreviation": "INT",
+              "value": 11,
+              "displayValue": "11"
+            }
+          ]
+        }
+      ]
+    },
+    "opponent": [
+      {
+        "name": "passing",
+        "displayName": "Passing",
+        "abbreviation": "pass",
+        "stats": [
+          {
+            "name": "interceptions",
+            "displayName": "Interceptions",
+            "shortDisplayName": "INT",
+            "description": "The number of passes thrown that were intercepted by the opposing team.",
+            "abbreviation": "INT",
+            "value": 11,
+            "displayValue": "11",
+            "rank": 18,
+            "rankDisplayValue": "Tied-18th"
+          },
+          {
+            "name": "sacks",
+            "displayName": "Total Sacks",
+            "shortDisplayName": "Sacks",
+            "description": "The total number of sacks.",
+            "abbreviation": "SACK",
+            "value": 35,
+            "displayValue": "35",
+            "rank": 129,
+            "rankDisplayValue": "Tied-129th"
+          }
+        ]
+      },
+      {
+        "name": "miscellaneous",
+        "displayName": "Miscellaneous",
+        "abbreviation": "misc",
+        "stats": [
+          {
+            "name": "thirdDownConvs",
+            "displayName": "Third Down Conversions",
+            "shortDisplayName": "3RDC",
+            "description": "The number of 3rd down conversions.",
+            "abbreviation": "3RDC",
+            "value": 59,
+            "displayValue": "59",
+            "rank": 69,
+            "rankDisplayValue": "Tied-69th"
+          },
+          {
+            "name": "thirdDownAttempts",
+            "displayName": "Third Down Attempts",
+            "shortDisplayName": "3RDA",
+            "description": "The number of 3rd down attempts.",
+            "abbreviation": "3RDA",
+            "value": 183,
+            "displayValue": "183",
+            "rank": 135,
+            "rankDisplayValue": "135th"
+          },
+          {
+            "name": "thirdDownConvPct",
+            "displayName": "3rd down %",
+            "shortDisplayName": "3RDC%",
+            "description": "The percentage of 3rd downs that are converted.",
+            "abbreviation": "3RDC%",
+            "value": 32.24044,
+            "displayValue": "32.24",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          },
+          {
+            "name": "fourthDownConvs",
+            "displayName": "Fourth Down Conversions",
+            "shortDisplayName": "4THC",
+            "description": "The number of times a fourth down is converted.",
+            "abbreviation": "4THC",
+            "value": 13,
+            "displayValue": "13",
+            "rank": 97,
+            "rankDisplayValue": "Tied-97th"
+          },
+          {
+            "name": "fourthDownAttempts",
+            "displayName": "First Downs Attempts",
+            "shortDisplayName": "FDA",
+            "description": "The number of attempts at getting a first down.",
+            "abbreviation": "FDA",
+            "value": 27,
+            "displayValue": "27",
+            "rank": 113,
+            "rankDisplayValue": "Tied-113th"
+          },
+          {
+            "name": "fourthDownConvPct",
+            "displayName": "4th down %",
+            "shortDisplayName": "4THC%",
+            "description": "The percentage of fourth down attempts that are converted.",
+            "abbreviation": "4THC%",
+            "value": 48.148148,
+            "displayValue": "48.15",
+            "rank": 1,
+            "rankDisplayValue": "Tied-1st"
+          }
+        ]
+      },
+      {
+        "name": "defensive",
+        "displayName": "Defense",
+        "abbreviation": "def",
+        "stats": [
+          {
+            "name": "sacks",
+            "displayName": "Sacks",
+            "shortDisplayName": "Sacks",
+            "description": "The total number of sacks.",
+            "abbreviation": "SACK",
+            "value": 33,
+            "displayValue": "33",
+            "rank": 128,
+            "rankDisplayValue": "Tied-128th"
+          }
+        ]
+      },
+      {
+        "name": "defensiveInterceptions",
+        "displayName": "Defensive Interceptions",
+        "abbreviation": "defint",
+        "stats": [
+          {
+            "name": "interceptions",
+            "displayName": "Interceptions",
+            "shortDisplayName": "Interceptions",
+            "description": "The total number of interceptions.",
+            "abbreviation": "INT",
+            "value": 11,
+            "displayValue": "11",
+            "rank": 115,
+            "rankDisplayValue": "Tied-115th"
+          }
+        ]
+      }
+    ]
+  },
+  "fixtureNote": "Projection of only existing team-detail fields from the complete ESPN regular-season team response captured 2026-11-28. Both team and opponent fourthDownConvs/fourthDownAttempts/fourthDownConvPct were source checked; source URL and acquisition metadata are in the parent evidence packet."
+}

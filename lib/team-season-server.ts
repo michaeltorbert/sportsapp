@@ -149,10 +149,10 @@ export function seasonDetails(raw: unknown, teamId: string, year: number, checke
     const primary = detailNumber(own, category, name), reciprocal = detailNumber(opponent, reciprocalCategory, name);
     return primary.value !== null && (!reciprocal.present || reciprocal.value === primary.value) ? primary.value : null;
   };
-  const conversions = (categories: unknown) => {
-    const converted = detailNumber(categories, "miscellaneous", "thirdDownConvs").value;
-    const attempted = detailNumber(categories, "miscellaneous", "thirdDownAttempts").value;
-    const percent = detailNumber(categories, "miscellaneous", "thirdDownConvPct", true);
+  const conversions = (categories: unknown, down: "third" | "fourth") => {
+    const converted = detailNumber(categories, "miscellaneous", `${down}DownConvs`).value;
+    const attempted = detailNumber(categories, "miscellaneous", `${down}DownAttempts`).value;
+    const percent = detailNumber(categories, "miscellaneous", `${down}DownConvPct`, true);
     if (converted === null || attempted === null || converted > attempted) return null;
     // Zero attempts retains the reported 0-of-0 counts, but the UI never invents a percentage.
     if (percent.present && (percent.value === null || (attempted === 0 ? percent.value !== 0 : Math.abs(percent.value - converted / attempted * 100) > .02))) return null;
@@ -163,9 +163,10 @@ export function seasonDetails(raw: unknown, teamId: string, year: number, checke
     interceptionsMade: corroborated("defensiveInterceptions", "interceptions", "passing"),
     interceptionsThrown: corroborated("passing", "interceptions", "defensiveInterceptions"),
     sacksMade: corroborated("defensive", "sacks", "passing"), sacksAllowed: corroborated("passing", "sacks", "defensive"),
-    thirdDown: { offense: conversions(own), allowed: conversions(opponent) },
+    thirdDown: { offense: conversions(own, "third"), allowed: conversions(opponent, "third") },
+    fourthDown: { offense: conversions(own, "fourth"), allowed: conversions(opponent, "fourth") },
   };
-  return [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed].some(value => value !== null) ? details : null;
+  return [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(value => value !== null) ? details : null;
 }
 
 export type TeamSeasonResult = { status: 200; season: TeamSeason } | { status: 502 | 503; error: string; retryAfter: number };

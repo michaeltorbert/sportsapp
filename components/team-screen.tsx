@@ -2,7 +2,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, CloudOff, RefreshCw, Signal, Tv } from "lucide-react";
 import { dukeHidden, type DukePreferences } from "@/lib/duke-visibility";
-import { protectedAggregates, RANKING_ROWS, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam, type ThirdDownConversions } from "@/lib/team-season";
+import { protectedAggregates, RANKING_ROWS, type ConversionCounts, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam } from "@/lib/team-season";
 // Relative, like the page's own import, so page tests bundle the real game screen helpers.
 import { gameDay } from "./game-screen";
 import { leadersHref } from "@/lib/leaders-browser";
@@ -90,13 +90,13 @@ function RankingValue({ metric, side }: { metric: RankingMetric | null; side: st
 function DetailValue({ side, value, extra }: { side: string; value: string | null; extra?: string }) {
   return <div className="rank-cell"><span>{side}</span><b><Value value={value} /></b>{extra && <small>{extra}</small>}</div>;
 }
-function ConversionValue({ side, row }: { side: string; row: ThirdDownConversions | null }) {
+function ConversionValue({ side, row }: { side: string; row: ConversionCounts | null }) {
   return <DetailValue side={side} value={row && row.attempted > 0 ? `${(row.converted / row.attempted * 100).toFixed(1)}%` : null} extra={row ? `${row.converted} of ${row.attempted} converted` : undefined} />;
 }
 function TeamDetails({ season }: { season: TeamSeason }) {
   const details = season.details;
   const count = (value: number | null) => value === null ? null : String(value);
-  const missing = details && [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed].some(value => value === null);
+  const missing = details && [details.interceptionsMade, details.interceptionsThrown, details.sacksMade, details.sacksAllowed, details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(value => value === null);
   return <section className="team-block team-season-detail" aria-labelledby="team-detail-h"><h2 id="team-detail-h">Season detail</h2>
     {!details ? <div className="rank-state"><strong>Season detail unavailable</strong><p>It couldn’t be loaded. The rest of this page is still available.</p></div> : <>
       <p className="rank-basis">{details.year} regular season<br />Interceptions and sacks are season totals.</p>
@@ -104,8 +104,9 @@ function TeamDetails({ season }: { season: TeamSeason }) {
         <div className="rank-row"><dt>Interceptions</dt><dd><DetailValue side="Made" value={count(details.interceptionsMade)} /><DetailValue side="Thrown" value={count(details.interceptionsThrown)} /></dd></div>
         <div className="rank-row"><dt>Sacks</dt><dd><DetailValue side="Made" value={count(details.sacksMade)} /><DetailValue side="Allowed" value={count(details.sacksAllowed)} /></dd></div>
         <div className="rank-row"><dt>Third-down conversions</dt><dd><ConversionValue side="Offense" row={details.thirdDown.offense} /><ConversionValue side="Defense allowed" row={details.thirdDown.allowed} /></dd></div>
+        <div className="rank-row"><dt>Fourth-down conversions</dt><dd><ConversionValue side="Offense" row={details.fourthDown.offense} /><ConversionValue side="Defense allowed" row={details.fourthDown.allowed} /></dd></div>
       </dl>
-      <p className="rank-note">Defense allowed shows opponents’ third-down conversions.{missing && " — means a value is unavailable."}{[details.thirdDown.offense, details.thirdDown.allowed].some(row => row?.attempted === 0) && " No conversion percentage is shown without an attempt."}</p>
+      <p className="rank-note">Defense allowed shows opponents’ third- and fourth-down conversions.{missing && " — means a value is unavailable."}{[details.thirdDown.offense, details.thirdDown.allowed, details.fourthDown.offense, details.fourthDown.allowed].some(row => row?.attempted === 0) && " No conversion percentage is shown without an attempt."}</p>
       <p className="team-fresh">Statistics checked {checkedTime(details.checkedAt)}. Source update time unknown.</p>
     </>}
   </section>;
