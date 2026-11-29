@@ -276,9 +276,14 @@ export function createPlayerSeasonService(env: LeadersEnv, fetcher: typeof fetch
         anchor = proof.team;
       }
       const anchorPack = await pack(anchor, request.anchorYear), person = anchorPack.value.people[request.id];
-      // A fresh legacy pack (no defense marker) dropped defense-only people, so a miss is not a known
-      // absence: honest pending (retryable 503), never a false 404 and never a forced refresh.
-      if (!person) throw anchorPack.value.kicking === 1 ? new PlayerFailure(404, "player-not-supplied") : new PlayerFailure(503, "kicking-pending");
+      // Capability markers are independent: an older generation may have dropped defense-only or
+      // kicking-only people. Preserve defense's established pending response first, then kicking;
+      // only a pack normalized for both capabilities can establish a true absence.
+      if (!person) {
+        if (anchorPack.value.defense !== 1) throw new PlayerFailure(503, "defense-pending");
+        if (anchorPack.value.kicking !== 1) throw new PlayerFailure(503, "kicking-pending");
+        throw new PlayerFailure(404, "player-not-supplied");
+      }
       let info: PlayerIdentity | null = null;
       try { info = await identity(request.id, person, anchor, request.anchorYear); }
       catch (error) { if (request.year !== request.anchorYear || request.stintTeam) throw error; }
