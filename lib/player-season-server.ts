@@ -10,7 +10,7 @@ export type CanonicalTeam = { id: string; name: string };
 type Person = { name: string; position: string | null; stats: PlayerStats };
 /** `defense: 1` (#181, additive on v1) marks a pack normalized with defensive/interception people and a raw
  *  defense projection. Without it a fresh legacy pack keeps its offense but cannot certify any defensive absence. */
-export type PlayerPack = { v: 1; basis: "regular"; leaderProjection?: PackLeaderProjection | null; defense?: 1; defenseProjection?: DefenseProjection; team: CanonicalTeam; year: number; checkedAt: string; scheduleComplete: boolean; people: Record<string, Person>;
+export type PlayerPack = { v: 1; basis: "regular"; leaderProjection?: PackLeaderProjection | null; defense?: 1; kicking?: 1; defenseProjection?: DefenseProjection; team: CanonicalTeam; year: number; checkedAt: string; scheduleComplete: boolean; people: Record<string, Person>;
   games: { game: Game; players: Record<string, PlayerStats>; boxSupplied: boolean }[];
   witnesses: Record<string, { team: CanonicalTeam; classification: string | null; people: Record<string, string>; gameIds: string[]; gamePeople: Record<string, Record<string, string>> }> };
 export type PlayerIdentity = { id: string; name: string; position: string | null; checkedAt: string; currentTeam: string;
@@ -25,12 +25,20 @@ function category(v: unknown): v is PlayerCategory { return PLAYER_CATEGORIES.in
 function field(c: PlayerCategory, k: string) { return PLAYER_FIELDS[c].some(([f]) => f === k); }
 function add(stats: PlayerStats, c: PlayerCategory, k: string, value: unknown) {
   const values = stats[c] ??= {}; let n = numeric(value);
-  if (n !== null && ((k === "PCT" && (n < 0 || n > 1)) || (["COMPLETIONS", "ATT", "TD", "INT", "CAR", "REC", "TOT", "SOLO"].includes(k) && (!Number.isInteger(n) || n < 0)) || (["YDS", "LONG"].includes(k) && !Number.isInteger(n)) ||
+  if (n !== null && ((k === "PCT" && (n < 0 || n > 1)) || (["COMPLETIONS", "ATT", "TD", "INT", "CAR", "REC", "TOT", "SOLO", "FGM", "FGA", "XPM", "XPA"].includes(k) && (!Number.isInteger(n) || n < 0)) || (["YDS", "LONG"].includes(k) && !Number.isInteger(n)) ||
     // Sacks and tackles for loss are credited in half units; anything else is unavailable, never rounded.
     (["SACKS", "TFL"].includes(k) && (n < 0 || !Number.isInteger(n * 2))))) n = null;
   // A repeated field is unavailable, except that an identical valid #181 defensive/interception repeat collapses,
   // matching projectTeamDefense so team and profile agree. Prior offense semantics are unchanged.
   values[k] = !Object.hasOwn(values, k) ? n : (c === "defensive" || c === "interceptions") && n !== null && values[k] === n ? n : null;
+}
+function finishKicking(stats: PlayerStats) {
+  const values = stats.kicking;
+  if (!values) return;
+  for (const [made, attempts] of [["FGM", "FGA"], ["XPM", "XPA"]] as const) {
+    const m = values[made], a = values[attempts];
+    if (m === undefined || a === undefined || m === null || a === null || m > a) values[made] = values[attempts] = null;
+  }
 }
 function person(people: Record<string, Person>, pid: string, name: string, position: string | null) {
   const existing = people[pid]; requireValue(!existing || existing.name === name);
@@ -54,7 +62,7 @@ function teamGame(r: Record<string, unknown>): Game {
 export function createPlayerPack(team: CanonicalTeam, year: number, stats: unknown, schedule: unknown, boxes: unknown, checkedAt: string): PlayerPack {
   requireValue(playerTeamId(team.id) && text(team.name) && playerYear(year) && Number.isFinite(Date.parse(checkedAt)));
   const statRows = array(stats, 50_000);
-  const out: PlayerPack = { v: 1, basis: "regular", leaderProjection: projectPackLeaders(team, year, statRows, checkedAt), defense: 1, defenseProjection: projectTeamDefense(team.name, year, statRows), team, year, checkedAt, scheduleComplete: false, people: {}, games: [], witnesses: {} };
+  const out: PlayerPack = { v: 1, basis: "regular", leaderProjection: projectPackLeaders(team, year, statRows, checkedAt), defense: 1, kicking: 1, defenseProjection: projectTeamDefense(team.name, year, statRows), team, year, checkedAt, scheduleComplete: false, people: {}, games: [], witnesses: {} };
   for (const raw of statRows) {
     const r = obj(raw); requireValue(r.team === team.name && r.season === year);
     if (!category(r.category) || !field(r.category, String(r.statType))) continue;
@@ -62,6 +70,7 @@ export function createPlayerPack(team: CanonicalTeam, year: number, stats: unkno
     requireValue(text(r.player)); const p = person(out.people, pid, r.player, text(r.position, 30) ? r.position : null);
     add(p.stats, r.category, String(r.statType), r.stat);
   }
+  for (const p of Object.values(out.people)) finishKicking(p.stats);
   const sourceGames = new Map<string, Record<string, unknown>>();
   for (const raw of array(schedule, 30)) {
     const r = obj(raw); requireValue(r.season === year && r.seasonType === "regular");
@@ -90,7 +99,13 @@ export function createPlayerPack(team: CanonicalTeam, year: number, stats: unkno
             if (canonical.id !== team.id) continue;
             person(out.people, pid, a.name, null);
             const values = entry.players[pid] ??= {};
-            if (typ.name === "C/ATT" && c.name === "passing") {
+            if ((typ.name === "FG" || typ.name === "XP") && c.name === "kicking") {
+              const pair = typeof a.stat === "string" ? /^(\d{1,4})\/(\d{1,4})$/.exec(a.stat) : null;
+              const made = typ.name === "FG" ? "FGM" : "XPM", attempts = typ.name === "FG" ? "FGA" : "XPA";
+              const m = pair ? Number(pair[1]) : null, at = pair ? Number(pair[2]) : null;
+              add(values, "kicking", made, m !== null && at !== null && m <= at ? m : null);
+              add(values, "kicking", attempts, m !== null && at !== null && m <= at ? at : null);
+            } else if (typ.name === "C/ATT" && c.name === "passing") {
               const pair = typeof a.stat === "string" ? /^(\d{1,4})\/(\d{1,4})$/.exec(a.stat) : null;
               add(values, "passing", "COMPLETIONS", pair?.[1]); add(values, "passing", "ATT", pair?.[2]);
             } else {
@@ -104,6 +119,7 @@ export function createPlayerPack(team: CanonicalTeam, year: number, stats: unkno
     }
     requireValue(sides.size === 2);
   }
+  for (const game of out.games) for (const stats of Object.values(game.players)) finishKicking(stats);
   // Empty is valid only when the source also supplies no season stat rows.
   // Totals with no usable schedule cannot rule out a protected contribution.
   out.scheduleComplete = out.games.length > 0 || statRows.length === 0;
@@ -122,7 +138,7 @@ export function playerFromPack(pack: PlayerPack, pid: string, identity: PlayerId
   const choices = identity ? Array.from({ length: identity.end - identity.start + 1 }, (_, i) => identity.end - i).map(year => ({ year, teams: [...new Set(identity.stints.filter(s => s.start <= year && s.end >= year).map(s => s.team))] })).filter(c => c.teams.length) : [{ year: pack.year, teams: [pack.team.name] }];
   const current = identity ? catalog.find(t => t.name === identity.currentTeam) ?? (identity.currentTeam === pack.team.name ? pack.team : null) : null;
   return { v: 1, id: pid, anchor: { team: anchorTeam, year: anchorYear }, needsTeamChoice: false, name: p.name, position: p.position ?? identity?.position ?? null, year: pack.year, team: pack.team, currentTeam: current, basis: "regular", checkedAt: pack.checkedAt, stale, choices,
-    totals: p.stats, totalsAvailable: Object.keys(p.stats).length > 0, logs: pack.games.map(g => ({ game: g.game, stats: g.players[pid] ?? {}, boxSupplied: g.boxSupplied })), scheduleComplete: pack.scheduleComplete === true, historyAvailable: !!identity, defense: packDefense(pack) };
+    totals: p.stats, totalsAvailable: Object.keys(p.stats).length > 0, logs: pack.games.map(g => ({ game: g.game, stats: g.players[pid] ?? {}, boxSupplied: g.boxSupplied })), scheduleComplete: pack.scheduleComplete === true, historyAvailable: !!identity, defense: packDefense(pack), kicking: pack.kicking === 1 ? "available" : "pending" };
 }
 const packDefense = (pack: PlayerPack): "available" | "pending" => pack.defense === 1 ? "available" : "pending";
 /** The team-defense response from the selected team's own pack generation: leaders plus only the
@@ -260,9 +276,14 @@ export function createPlayerSeasonService(env: LeadersEnv, fetcher: typeof fetch
         anchor = proof.team;
       }
       const anchorPack = await pack(anchor, request.anchorYear), person = anchorPack.value.people[request.id];
-      // A fresh legacy pack (no defense marker) dropped defense-only people, so a miss is not a known
-      // absence: honest pending (retryable 503), never a false 404 and never a forced refresh.
-      if (!person) throw anchorPack.value.defense === 1 ? new PlayerFailure(404, "player-not-supplied") : new PlayerFailure(503, "defense-pending");
+      // Capability markers are independent: an older generation may have dropped defense-only or
+      // kicking-only people. Preserve defense's established pending response first, then kicking;
+      // only a pack normalized for both capabilities can establish a true absence.
+      if (!person) {
+        if (anchorPack.value.defense !== 1) throw new PlayerFailure(503, "defense-pending");
+        if (anchorPack.value.kicking !== 1) throw new PlayerFailure(503, "kicking-pending");
+        throw new PlayerFailure(404, "player-not-supplied");
+      }
       let info: PlayerIdentity | null = null;
       try { info = await identity(request.id, person, anchor, request.anchorYear); }
       catch (error) { if (request.year !== request.anchorYear || request.stintTeam) throw error; }
@@ -297,7 +318,7 @@ export function createPlayerSeasonService(env: LeadersEnv, fetcher: typeof fetch
       if (!chosen.value.people[request.id]) {
         // Preserve verified identity/year even when that year supplies no player rows.
         const base = playerFromPack(anchorPack.value, request.id, info, anchorPack.stale, teams, request.anchorYear, request.team);
-        return { status: 200, season: { ...base, year: request.year, team: selected, totals: {}, totalsAvailable: false, checkedAt: chosen.value.checkedAt, stale: chosen.stale, scheduleComplete: chosen.value.scheduleComplete === true, logs: chosen.value.games.map(g => ({ game: g.game, stats: {}, boxSupplied: g.boxSupplied })), defense: packDefense(chosen.value) } };
+        return { status: 200, season: { ...base, year: request.year, team: selected, totals: {}, totalsAvailable: false, checkedAt: chosen.value.checkedAt, stale: chosen.stale, scheduleComplete: chosen.value.scheduleComplete === true, logs: chosen.value.games.map(g => ({ game: g.game, stats: {}, boxSupplied: g.boxSupplied })), defense: packDefense(chosen.value), kicking: chosen.value.kicking === 1 ? "available" : "pending" } };
       }
       return { status: 200, season: playerFromPack(chosen.value, request.id, info, chosen.stale, teams, request.anchorYear, request.team) };
     } catch (error) { return error instanceof PlayerFailure ? { status: error.status, error: error.reason } : { status: 503, error: "player-unavailable" }; }

@@ -4,8 +4,8 @@ import { ChevronLeft, ChevronRight, Signal } from "lucide-react";
 import { gameDay } from "./game-screen";
 import { DEFENSE_SOURCE_CUE, PLAYER_CATEGORIES, PLAYER_FIELDS, playerAggregates, playerGameHidden, type PlayerCategory, type PlayerRequest, type PlayerSeason, type PlayerStats } from "@/lib/player-season";
 import type { DukePreferences } from "@/lib/duke-visibility";
-const names = { passing: "Passing", rushing: "Rushing", receiving: "Receiving", defensive: "Defense", interceptions: "Interceptions" };
-const core = { passing: ["COMPLETIONS", "ATT", "YDS", "TD", "INT"], rushing: ["CAR", "YDS", "TD"], receiving: ["REC", "YDS", "TD"], defensive: ["TOT", "SOLO", "SACKS"], interceptions: ["INT", "YDS", "TD"] };
+const names = { passing: "Passing", rushing: "Rushing", receiving: "Receiving", defensive: "Defense", interceptions: "Interceptions", kicking: "Kicking" };
+const core = { passing: ["COMPLETIONS", "ATT", "YDS", "TD", "INT"], rushing: ["CAR", "YDS", "TD"], receiving: ["REC", "YDS", "TD"], defensive: ["TOT", "SOLO", "SACKS"], interceptions: ["INT", "YDS", "TD"], kicking: ["FGM", "FGA", "XPM", "XPA"] };
 const plain = (e: React.MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 function value(n: number | null | undefined, key: string) { return n === null || n === undefined ? "Unavailable" : key === "PCT" ? `${(n * 100).toFixed(1)}%` : n.toLocaleString("en-US", { maximumFractionDigits: 3 }); }
 function Metrics({ stats, category, log = false }: { stats: PlayerStats; category: PlayerCategory; log?: boolean }) {
@@ -48,6 +48,7 @@ export function PlayerScreen({ request, season, identity, pending, failed, onlin
         {totals?.shown && season.totalsAvailable && (season.totals.defensive || season.totals.interceptions) && <p className="player-defense-source">{DEFENSE_SOURCE_CUE}</p>}
         {totals?.shown && season.totalsAvailable && season.defense === "pending" && <p className="player-empty">Defensive statistics for this season aren’t loaded yet.</p>}
         {totals?.shown && season.defense === "unavailable" && <p className="player-empty">Some defensive statistics couldn’t be loaded.</p>}
+        {totals?.shown && !season.totals.kicking && season.kicking === "pending" && season.logs.some(l => !!l.stats.kicking) && <p className="player-empty">Season kicking totals aren’t loaded yet.</p>}
       </section>
       <section className="player-block" aria-labelledby="player-log-h"><h2 id="player-log-h">Game log</h2>{totals?.shown && <p className="player-coverage">Player statistics available for {supplied} of {completed} completed team games.</p>}
         {season.logs.some(l => l.game.state === "final" && !l.boxSupplied) && <Notice title="Part of the game log couldn’t be loaded">Games with unavailable statistics are marked below.</Notice>}

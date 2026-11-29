@@ -15,6 +15,17 @@ async function openFull(page,harness) {
  await page.locator('.game-screen').getByRole('button',{name:'Player stats',exact:true}).click();
  await expect(page.locator('.game-screen #cat-passing')).toBeVisible();
 }
+test('a supplied final kicker opens the matching in-app player profile and Back restores the game row',async({page,harness})=>{
+ const player={v:1,id:'5092504',anchor:{team:'145',year:2026},needsTeamChoice:false,name:'Lucas Carneiro',position:'K',year:2026,team:{id:'145',name:'Ole Miss'},currentTeam:{id:'145',name:'Ole Miss'},basis:'regular',checkedAt:captured,stale:false,choices:[{year:2026,teams:['Ole Miss']}],totals:{kicking:{FGM:1,FGA:1,XPM:2,XPA:2}},totalsAvailable:true,logs:[{game:{id:'401856887',date:'2026-11-15T18:00:00Z',timeValid:true,neutralSite:false,state:'final',status:'Final',period:0,clock:0,clockKnown:false,started:true,teams:[{id:'145',name:'Ole Miss',abbreviation:'',logo:null,score:17,rank:null,rankKnown:false,record:'',conferenceId:null},{id:'201',name:'Oklahoma',abbreviation:'',logo:null,score:24,rank:null,rankKnown:false,record:'',conferenceId:null}],broadcast:'',possession:null,downDistance:'',redZone:false,url:''},stats:{kicking:{FGM:1,FGA:1,XPM:2,XPA:2}},boxSupplied:true}],scheduleComplete:true,historyAvailable:true,kicking:'available'};
+ harness.state.player=async(url,route)=>route.fulfill({status:url.searchParams.get('id')==='5092504'?200:404,contentType:'application/json',body:JSON.stringify(player)});
+ await openFull(page,harness);
+ await page.getByRole('combobox',{name:'Category',exact:true}).selectOption('kicking');
+ const link=page.locator('#cat-kicking').getByRole('link',{name:'Lucas Carneiro',exact:true});await expect(link).toBeVisible();
+ const target=await link.getAttribute('href');expect(new URL(target,page.url()).searchParams.get('player')).toBe('5092504');
+ await link.click();await expect(page.locator('.player-title')).toHaveText('Lucas Carneiro');await expect(page.locator('.player-block').first()).toContainText('Field goals made');
+ await page.locator('.player-screen .back-button').click();await expect(page.locator('.game-title')).toBeVisible();
+ await expect(page.locator('#cat-kicking').getByRole('link',{name:'Lucas Carneiro',exact:true})).toBeFocused();
+});
 const settled = page => page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 for(const [width,zoom] of [[320,false],[390,false],[390,true]]) {
  test(`actual-source full box score retains row identity and numbers at ${width}px${zoom?' CSSzoom200%':''}`,async({page,harness},info)=>{

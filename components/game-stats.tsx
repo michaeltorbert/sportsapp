@@ -136,7 +136,7 @@ function BoxTable({ game, stats, side, category, data, playerLink }: { game: Gam
         <colgroup><col style={{ width: "var(--box-name-width, 10rem)" }} />{meta.columns.map(column => <col key={column.key} style={{ width: "4.25rem" }} />)}</colgroup>
         <thead><tr><th scope="col">Player</th>{meta.columns.map(column => <th scope="col" key={column.key}><abbr title={column.meaning}>{column.label}</abbr></th>)}</tr></thead>
         <tbody>{data.rows.map(row => {
-          const link = (category === "passing" || category === "rushing" || category === "receiving") && /^[1-9]\d{0,11}$/.test(row.athleteId) ? playerLink?.(row.athleteId, team.id, stats.sourceSeason) : null;
+          const link = (category === "passing" || category === "rushing" || category === "receiving" || category === "kicking") && /^[1-9]\d{0,11}$/.test(row.athleteId) ? playerLink?.(row.athleteId, team.id, stats.sourceSeason) : null;
           return <tr key={row.athleteId} className={row.athleteId.startsWith("-") ? "team-entry" : undefined}><th scope="row">{row.name ? link ? <a href={link.href} data-focus-key={`player-${row.athleteId}-${team.id}`} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); link.open(); } }}>{row.name}</a> : row.name : <span className="stat-missing">Name unavailable</span>}</th>{values(row.values)}</tr>;
         })}</tbody>
         {data.totals && <tfoot><tr><th scope="row">Team total</th>{values(data.totals)}</tr></tfoot>}

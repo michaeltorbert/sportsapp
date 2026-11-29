@@ -65,3 +65,16 @@ test('#181 PV1-02 malformed optional defense is quarantined; valid offense/ident
  }
  const invalidOld=structuredClone(body);invalidOld.totals.passing.YDS='bad';assert.equal(players.parsePlayerSeason(invalidOld,request),null,'prior categories keep the original strict contract');
 });
+test('#181 kicking stays additive to old clients and malformed kicking pairs are unavailable independently',async()=>{
+ const players=await bundle('lib/player-season.ts'),server=await bundle('lib/player-season-server.ts');
+ const raw={...fixture('player-source.json').packs['251:2026']};
+ raw.stats.push(...[['FGM','2'],['FGA','3'],['XPM','4'],['XPA','4']].map(([statType,stat])=>({category:'kicking',conference:'SEC',player:'Test Kicker',playerId:'5555555',position:'K',season:2026,stat,statType,team:'Texas'})));
+ const pack=server.createPlayerPack(raw.team,2026,raw.stats,raw.games,raw.boxes,'2026-11-20T18:00:00.000Z');
+ const request={id:'5555555',year:2026,team:'251',anchorYear:2026};
+ const body=JSON.parse(JSON.stringify(server.playerFromPack(pack,'5555555',null,false,[])));
+ assert.ok(body.totals.kicking);assert.ok(players.parsePlayerSeason(body,request));
+ const damaged=structuredClone(body);damaged.totals.kicking.FGA=1;
+ const safe=players.parsePlayerSeason(damaged,request);assert.ok(safe);assert.equal(safe.totals.kicking,undefined);assert.equal(safe.kicking,'unavailable');
+ const lonely=structuredClone(body);delete lonely.totals.kicking.FGA;
+ const quarantined=players.parsePlayerSeason(lonely,request);assert.ok(quarantined);assert.equal(quarantined.totals.kicking,undefined);assert.equal(quarantined.kicking,'unavailable','a lone made or attempted count cannot be presented as a complete pair');
+});
