@@ -1,5 +1,12 @@
 # Saturday Signal releases
 
+## 1.31.0 · 2026-11-29
+
+- Add supplied field goals and extra points made/attempted to the existing player season totals and game log. Counts are shown as reported; malformed, missing or conflicting pairs remain unavailable, with no derived totals or rates.
+- Keep the data in the existing v1 player pack and CFBD source reads. A separate optional kicking-generation marker lets a fresh legacy cache report a pending player rather than a false 404, without forcing refreshes. Existing player identity and witness checks remain unchanged.
+- Source: `GET /stats/player/season`, existing scheduled `GET /games/players` response. Source update time remains unknown. Existing Duke spoiler protection continues to gate the season aggregate and game log.
+
+
 ## 1.30.0 · 2026-11-28
 
 - Add a dedicated Turnovers block between Season detail and FBS statistical rankings: regular-season completed Giveaways (interceptions thrown + fumbles lost) and Takeaways (opponents' interceptions thrown + fumbles lost), with the completed-game count, the last validated final's date, the CFBD acquisition time and "Source update time unknown". No ranks, margin or per-game rates.

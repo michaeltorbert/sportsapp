@@ -47,6 +47,32 @@ test('missing athlete and box are distinct; duplicate/conflicting values never b
  const a=F.packs['251:2026'];assert.equal(S.createPlayerPack(a.team,a.year,rows,a.games,a.boxes,stamp).people['4870906'].stats.passing.YDS,null);
  const bad=structuredClone(a);bad.boxes[0].teams[0].homeAway='home';assert.throws(()=>S.createPlayerPack(bad.team,bad.year,bad.stats,bad.games,bad.boxes,stamp));
 });
+test('kicking counts use supplied season values and strict game FG/XP pairs, preserving valid zero and quarantining malformed data',()=>{
+ const raw=structuredClone(F.packs['251:2026']);
+ raw.stats.push(...[['FGM','9'],['FGA','10'],['XPM','22'],['XPA','22']].map(([statType,stat])=>({category:'kicking',conference:'SEC',player:'Gianni Spetic',playerId:'5092217',position:'K',season:2026,stat,statType,team:'Texas'})));
+ const team=raw.boxes[0].teams.find(t=>t.team==='Texas');team.categories.push({name:'kicking',types:[{name:'FG',athletes:[{id:'5092217',name:'Gianni Spetic',stat:'0/0'}]},{name:'XP',athletes:[{id:'5092217',name:'Gianni Spetic',stat:'1/1'}]}]});
+ let p=S.createPlayerPack(raw.team,raw.year,raw.stats,raw.games,raw.boxes,stamp);
+ assert.equal(p.kicking,1);assert.deepEqual(p.people['5092217'].stats.kicking,{FGM:9,FGA:10,XPM:22,XPA:22});
+ const log=p.games.find(g=>g.game.id===String(raw.boxes[0].id)).players['5092217'].kicking;assert.deepEqual(log,{FGM:0,FGA:0,XPM:1,XPA:1});
+ assert.deepEqual(M.parsePlayerSeason(S.playerFromPack(p,'5092217',null,false,[]),req('5092217'))?.totals.kicking,p.people['5092217'].stats.kicking);
+ const bad=structuredClone(raw);bad.stats.find(r=>r.playerId==='5092217'&&r.statType==='FGM').stat='11';
+ bad.boxes[0].teams.find(t=>t.team==='Texas').categories.find(c=>c.name==='kicking').types[0].athletes[0].stat='2/1';
+ p=S.createPlayerPack(bad.team,bad.year,bad.stats,bad.games,bad.boxes,stamp);
+ assert.deepEqual(p.people['5092217'].stats.kicking,{FGM:null,FGA:null,XPM:22,XPA:22});
+ assert.deepEqual(p.games.find(g=>g.game.id===String(bad.boxes[0].id)).players['5092217'].kicking,{FGM:null,FGA:null,XPM:1,XPA:1});
+ const duplicate=structuredClone(raw);duplicate.stats.push({...duplicate.stats.find(r=>r.playerId==='5092217'&&r.statType==='FGM'),stat:'8'});
+ p=S.createPlayerPack(duplicate.team,duplicate.year,duplicate.stats,duplicate.games,duplicate.boxes,stamp);
+ assert.deepEqual(p.people['5092217'].stats.kicking,{FGM:null,FGA:null,XPM:22,XPA:22});
+});
+test('legacy v1 cache without kicking generation returns pending for a dropped kicker, then 404 only with current marker',async()=>{
+ const t=setup(),legacy=pack('251:2026');
+ delete legacy.kicking;delete legacy.people['5555555'];
+ t.map.set('player:v1:pack:251:2026',JSON.stringify(legacy));
+ assert.equal((await t.service.get(req('5555555'))).status,503,'old v1 generation cannot prove a kicking-only player absent');
+ legacy.kicking=1;t.map.set('player:v1:pack:251:2026',JSON.stringify(legacy));
+ assert.equal((await t.service.get(req('5555555'))).status,404,'a current normalized pack can establish absence');
+ assert.equal(t.calls.length,0,'neither result forces a cache refresh or source read');
+});
 test('cold/historical anchor and exact metadata validate history before selected pack; cache reuse and1sec KV pacing',async()=>{
  const t=setup({oneSecond:true});const r=await t.service.get(req('4870906',2024));assert.equal(r.status,200);assert.equal(r.season.team.name,'Texas');assert.equal(r.season.year,2024);assert.equal(t.calls.length,7);
  assert.deepEqual(r.season.choices.map(c=>c.year),[2026,2025,2024,2023]);assert.ok(t.waits.every(ms=>ms>=1000));
