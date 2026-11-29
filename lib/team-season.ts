@@ -80,7 +80,14 @@ export type RankingMetric = { total: number; games: number; rank: number | null;
  * regular-season games. Its own denominator, basis and generation time; never one of the six yardage metrics.
  */
 export type ScoringRankings = { basis: "regular-completed"; year: number; games: number; population: number; checkedAt: string; offense: RankingMetric; defense: RankingMetric };
-export type SeasonRankings = { year: number; games: number | null; population: number; checkedAt: string; stale: boolean; metrics: Record<RankingKey, RankingMetric | null>; scoring?: ScoringRankings | null };
+/**
+ * #189 turnovers: CFBD regular-season totals over exactly the listed completed game IDs. `generatedAt` is the
+ * rankings generation's checkedAt (captured before this read); `acquiredAt` is when the turnover read actually
+ * completed, and its age is the one that counts. Absent from a parsed result unless valid.
+ */
+export type TurnoverSide = { total: number; interceptions: number; fumblesLost: number };
+export type SeasonTurnovers = { basis: "regular-completed"; year: number; games: number; gameIds: string[]; generatedAt: string; acquiredAt: string; giveaways: TurnoverSide | null; takeaways: TurnoverSide | null };
+export type SeasonRankings = { year: number; games: number | null; population: number; checkedAt: string; stale: boolean; metrics: Record<RankingKey, RankingMetric | null>; scoring?: ScoringRankings | null; turnovers?: SeasonTurnovers };
 // Immutable schemas built once at module load (previously rebuilt on every call); definitions unchanged.
 const rankingMetricSchema = z.object({ total: z.number().int().min(-10_000_000).max(10_000_000), games: z.number().int().min(1).max(20), rank: z.number().int().min(1).max(138).nullable(), population: z.literal(138), coverage: z.number().int().min(1).max(138), tied: z.boolean() });
 const seasonRankingsSchema = z.object({ year: z.literal(2026), games: z.number().int().min(1).max(20).nullable(), population: z.literal(138), checkedAt: z.string().datetime(), metrics: z.object({ totalYards: rankingMetricSchema.nullable(), netPassingYards: rankingMetricSchema.nullable(), rushingYards: rankingMetricSchema.nullable(), totalYardsOpponent: rankingMetricSchema.nullable(), netPassingYardsOpponent: rankingMetricSchema.nullable(), rushingYardsOpponent: rankingMetricSchema.nullable() }) });
@@ -94,7 +101,68 @@ export function parseSeasonRankings(raw: unknown, year: number, now = Date.now()
   if (!Number.isFinite(age) || age < 0 || age > 259_200_000) return null;
   for (const row of Object.values(data.metrics)) if (row && (row.games !== data.games || (row.rank !== null && row.coverage !== row.population) || (row.rank === null && (row.coverage === row.population || row.tied)) || (row.tied && row.rank === row.population))) return null;
   // The legacy yardage result above is unchanged; a missing (older snapshot) or invalid scoring child is only null.
-  return { ...data, stale: age > 86_400_000, scoring: parseScoringRankings((raw as Record<string, unknown>).scoring, data.checkedAt) };
+  // #189 turnovers: only a valid child adds a key, so legacy-shaped results stay identical when it is absent or invalid.
+  const turnovers = parseTurnovers((raw as Record<string, unknown>).turnovers, data.checkedAt, now);
+  return { ...data, stale: age > 86_400_000, scoring: parseScoringRankings((raw as Record<string, unknown>).scoring, data.checkedAt), ...(turnovers ? { turnovers } : {}) };
+}
+export const TURNOVERS_MAX_AGE_MS = 259_200_000, TURNOVERS_STALE_MS = 86_400_000, TURNOVERS_SPREAD_MS = 600_000;
+/** A schedule checked longer ago than this can no longer vouch for which games are final. */
+export const TURNOVERS_SCHEDULE_MAX_AGE_MS = 1_800_000;
+const canonicalIso = (value: string) => { const t = Date.parse(value); return Number.isFinite(t) && new Date(t).toISOString() === value ? t : NaN; };
+const turnoverCount = z.number().int().min(0).max(1_000);
+const turnoverSideSchema = z.object({ total: turnoverCount, interceptions: turnoverCount, fumblesLost: turnoverCount }).refine(side => side.total === side.interceptions + side.fumblesLost);
+const turnoversSchema = z.object({ basis: z.literal("regular-completed"), year: z.literal(2026), games: z.number().int().min(1).max(20), gameIds: z.array(z.string().regex(/^\d{6,12}$/)).min(1).max(20), generatedAt: z.string(), acquiredAt: z.string(), giveaways: turnoverSideSchema.nullable(), takeaways: turnoverSideSchema.nullable() });
+/** Same generation only; canonical stamps in order, within the read window; age from the actual acquisition. */
+export function parseTurnovers(raw: unknown, checkedAt: string, now = Date.now()): SeasonTurnovers | null {
+  const parsed = turnoversSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const data = parsed.data, generated = canonicalIso(data.generatedAt), acquired = canonicalIso(data.acquiredAt), age = now - acquired;
+  if (data.generatedAt !== checkedAt || !Number.isFinite(generated) || !Number.isFinite(acquired) || acquired < generated || acquired - generated > TURNOVERS_SPREAD_MS) return null;
+  if (!Number.isFinite(age) || age < 0 || age > TURNOVERS_MAX_AGE_MS) return null;
+  if (data.gameIds.length !== data.games || new Set(data.gameIds).size !== data.games || (!data.giveaways && !data.takeaways)) return null;
+  return data;
+}
+export type TurnoverGate = { shown: true; through: string | null; stale: boolean } | { shown: false; reason: "unavailable" | "schedule" | "active" };
+/**
+ * #189 response/render gate. Every supplied schedule (the team's own validated copy and, in the browser, the
+ * board-merged copy) must be complete and recently checked, list exactly the child's game IDs as its regular-season
+ * finals, and have every other regular-season game upcoming with a confirmed kickoff still in the future. Postseason
+ * games never withhold turnovers here; Duke protection is the separate aggregates gate.
+ */
+export function turnoverGate(turnovers: SeasonTurnovers | null | undefined, seasons: readonly (TeamSeason | null | undefined)[], now: number): TurnoverGate {
+  if (!turnovers) return { shown: false, reason: "unavailable" };
+  const age = now - Date.parse(turnovers.acquiredAt), ids = new Set(turnovers.gameIds);
+  if (!Number.isFinite(age) || age < 0 || age > TURNOVERS_MAX_AGE_MS || ids.size !== turnovers.games) return { shown: false, reason: "unavailable" };
+  const list = seasons.filter((season): season is TeamSeason => !!season);
+  if (!list.length) return { shown: false, reason: "schedule" };
+  let through: number | null = null, active = false, mismatch = false;
+  for (const season of list) {
+    const checked = Date.parse(season.checkedAt);
+    if (season.regular.status !== "complete" || !Number.isFinite(checked) || Math.abs(now - checked) > TURNOVERS_SCHEDULE_MAX_AGE_MS) return { shown: false, reason: "schedule" };
+    const finals = new Set<string>();
+    for (const { game } of season.regular.entries) {
+      const start = Date.parse(game.date);
+      if (game.state === "final") { finals.add(game.id); if (Number.isFinite(start)) through = Math.max(through ?? start, start); continue; }
+      // Live, delayed, other, overdue or unconfirmed-time games could change these totals.
+      if (game.state !== "upcoming" || game.started || !game.timeValid || !Number.isFinite(start) || start <= now) active = true;
+    }
+    if (finals.size !== ids.size || [...finals].some(id => !ids.has(id))) mismatch = true;
+  }
+  if (active) return { shown: false, reason: "active" };
+  if (mismatch) return { shown: false, reason: "schedule" };
+  return { shown: true, through: through === null ? null : new Date(through).toISOString(), stale: age > TURNOVERS_STALE_MS };
+}
+/** The next moment the gate's answer can change without new data: a kickoff, staleness, expiry or schedule age. */
+export function turnoverDeadline(turnovers: SeasonTurnovers | null | undefined, seasons: readonly (TeamSeason | null | undefined)[], now: number): number | null {
+  if (!turnovers) return null;
+  const acquired = Date.parse(turnovers.acquiredAt), times = [acquired + TURNOVERS_STALE_MS + 1, acquired + TURNOVERS_MAX_AGE_MS + 1];
+  for (const season of seasons) {
+    if (!season) continue;
+    times.push(Date.parse(season.checkedAt) + TURNOVERS_SCHEDULE_MAX_AGE_MS + 1);
+    for (const { game } of entries(season.regular)) if (game.state === "upcoming") times.push(Date.parse(game.date));
+  }
+  const next = times.filter(t => Number.isFinite(t) && t > now);
+  return next.length ? Math.min(...next) : null;
 }
 /** Same metric rules as yardage, with its own completed-games denominator, from the same rankings generation only. */
 export function parseScoringRankings(raw: unknown, checkedAt: string): ScoringRankings | null {

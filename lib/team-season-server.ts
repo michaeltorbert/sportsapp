@@ -2,7 +2,7 @@ import type { SeasonDetails, SeasonLeaders, SeasonRankings } from "./team-season
 import { normalizeScoreboard } from "./espn-data";
 import { easternDate } from "./football";
 import { validEventId } from "./game-stats";
-import { RECORD_FORMAT, seasonTtl, STAT_FORMAT, TEAM_SEASON_MAX_GAMES, TEAM_SEASON_WORKER_BUDGET_MS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type StatPair, type TeamSeason, type TeamStatKey } from "./team-season";
+import { RECORD_FORMAT, seasonTtl, STAT_FORMAT, TEAM_SEASON_MAX_GAMES, TEAM_SEASON_WORKER_BUDGET_MS, TEAM_STAT_ROWS, turnoverGate, type ScheduleEntry, type ScheduleSection, type StatPair, type TeamSeason, type TeamStatKey } from "./team-season";
 
 const TEAMS = "https://site.api.espn.com/apis/site/v2/sports/football/college-football/teams/";
 /** The team's schedule: with no season, the source's current one; otherwise that year and season type. */
@@ -327,6 +327,13 @@ export function createTeamSeasonService(fetcher: typeof fetch = fetch, now = () 
         ]);
       } catch { /* Optional KV failure preserves the base season. */ }
       finally { if (timer !== undefined) clearTimeout(timer); }
+    }
+    // #189: turnovers are answered only when they cover exactly this validated schedule's regular-season finals,
+    // with no active, overdue or unconfirmed-time regular-season game. Otherwise the child is omitted; the rest stays.
+    if (rankings?.turnovers && !turnoverGate(rankings.turnovers, [season], now()).shown) {
+      const withoutTurnovers: SeasonRankings = { ...rankings };
+      delete withoutTurnovers.turnovers;
+      rankings = withoutTurnovers;
     }
     return { status: 200, season: { ...season, leaders, rankings } };
   }

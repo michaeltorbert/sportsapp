@@ -2,6 +2,7 @@ import { RANKING_KEYS, parseSeasonRankings, type SeasonRankings, type RankingKey
 import type { LeadersEnv, LeadersKV, RefreshResult } from "./cfbd-season-leaders";
 import { cfbdBlocked, blockCfbd, sourceJson, SourceFailure, emptyRefreshBody, type SourceReason } from "./cfbd-source-state";
 import { createScoringRankings, SCORING_GAMES_URL } from "./cfbd-scoring-rankings";
+import { appendTurnovers, CALL_LIMIT_HEADER, createTurnovers, parseCallLimit, turnoverQuotaAdmits, turnoverSchedule, TURNOVERS_STATS_URL, type TurnoverSchedule } from "./cfbd-team-turnovers";
 export const RANKINGS_YEAR = 2026, RANKINGS_INTERVAL_MS = 86_400_000, RANKINGS_MAX_AGE_MS = 259_200_000;
 export const RANKINGS_SNAPSHOT_KEY = `team-rankings:v1:${RANKINGS_YEAR}`;
 const ATTEMPT_KEY = `${RANKINGS_SNAPSHOT_KEY}:attempt`, EXPECTED_FBS = 138;
@@ -132,7 +133,7 @@ export async function readTeamRankings(kv: LeadersKV | undefined, teamId: string
   } catch { return null; }
 }
 export type RankingDiagnostic = {
-  stage: "block-read" | "attempt-read" | "attempt-write" | "recovery-read" | "recovery-write" | "membership" | "stats" | "games" | "snapshot-validation" | "snapshot-write" | "block-write";
+  stage: "block-read" | "attempt-read" | "attempt-write" | "recovery-read" | "recovery-write" | "membership" | "stats" | "games" | "turnovers" | "snapshot-validation" | "snapshot-write" | "block-write";
   reason: SourceReason | "source-unavailable" | "snapshot-invalid" | "storage-unavailable";
   httpStatus?: number; sourceBlocked?: true;
 };
@@ -141,7 +142,21 @@ export type RecoveryDiagnostic = { stage: "eligibility-write"; reason: "storage-
 /** #189 private partial result: yardage refreshed, scoring not. Fixed fields only; no remote text, body or key. */
 export type ScoringDiagnostic = { stage: "games" | "scoring-validation"; reason: SourceReason | "source-unavailable" | "scoring-invalid" | "snapshot-size"; httpStatus?: number };
 export type SourceTiming = { requestLimitMs: 45000; membershipMs?: number; statsMs?: number; gamesMs?: number; totalMs: number };
-export type RankingsRefreshResult = RefreshResult & { diagnostic?: RankingDiagnostic; recoveryDiagnostic?: RecoveryDiagnostic; sourceTiming?: SourceTiming; scoring?: "published" | "unavailable"; scoringDiagnostic?: ScoringDiagnostic; attempt?: "recovery"; admission?: RecoveryAdmission };
+/**
+ * #189 turnovers. Internal only (never in the operator JSON): a fixed availability reason. Skips that made no request
+ * (`games-unavailable`, `schedule-invalid`, `quota-unknown`, `quota-low`) log nothing; a real optional operation that
+ * fails logs one fixed `team_rankings_turnovers_unavailable` line with this diagnostic only.
+ */
+export type TurnoverReason = "games-unavailable" | "schedule-invalid" | "quota-unknown" | "quota-low" | "turnovers-failed";
+export type TurnoverDiagnostic = { stage: "turnovers" | "turnover-validation"; reason: SourceReason | "source-unavailable" | "turnovers-invalid" | "snapshot-size"; httpStatus?: number };
+export type RankingsRefreshResult = RefreshResult & { diagnostic?: RankingDiagnostic; recoveryDiagnostic?: RecoveryDiagnostic; sourceTiming?: SourceTiming; scoring?: "published" | "unavailable"; scoringDiagnostic?: ScoringDiagnostic; attempt?: "recovery"; admission?: RecoveryAdmission; turnovers?: "published" | "unavailable"; turnoverReason?: TurnoverReason; turnoverDiagnostic?: TurnoverDiagnostic };
+const PRIVATE_RESULT_KEYS = ["turnovers", "turnoverReason", "turnoverDiagnostic"] as const;
+/** The authenticated operator responses keep their reviewed schema: internal turnover fields are removed. */
+function operatorBody(result: RankingsRefreshResult): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...result };
+  for (const key of PRIVATE_RESULT_KEYS) delete body[key];
+  return body;
+}
 function diagnosed(result: RefreshResult, diagnostic: RankingDiagnostic, sourceTiming?: SourceTiming, recoveryDiagnostic?: RecoveryDiagnostic): RankingsRefreshResult {
   const recovery = recoveryDiagnostic ? { recoveryDiagnostic } : {};
   console.warn(JSON.stringify({ event: "team_rankings_refresh_failed", diagnostic, ...recovery, ...(sourceTiming ? { sourceTiming } : {}) }));
@@ -172,16 +187,23 @@ async function runRankings(env: LeadersEnv, fetcher: typeof fetch, now: () => nu
   let sourceTiming: SourceTiming | undefined;
   // Private operation timings only. Each full sourceJson (headers AND body) owns its timer.
   const elapsed = (start: number) => { const ms = monotonic() - start; return Number.isFinite(ms) ? Math.min(3_600_000, Math.max(0, Math.round(ms))) : 0; };
-  const readSource = async (url: string, phase: "membership" | "stats" | "games") => {
+  const readSource = async (url: string, phase: "membership" | "stats" | "games", via: typeof fetch = fetcher) => {
     sourceTiming ??= { requestLimitMs: 45000, totalMs: 0 };
     const controller = new AbortController(), started = monotonic();
     const timer = setTimeout(() => controller.abort(), 45_000);
-    try { return await sourceJson(url, env.CFBD_API_KEY!, fetcher, controller.signal); }
+    try { return await sourceJson(url, env.CFBD_API_KEY!, via, controller.signal); }
     finally {
       clearTimeout(timer);
       sourceTiming[`${phase}Ms`] = elapsed(started);
       sourceTiming.totalMs = (sourceTiming.membershipMs ?? 0) + (sourceTiming.statsMs ?? 0) + (sourceTiming.gamesMs ?? 0);
     }
+  };
+  // #189 optional turnovers: the same bounded sourceJson, headers, redirect and own 45s timer; the reviewed
+  // sourceTiming shape is unchanged, so this read is not added to it.
+  const readOptional = async (url: string) => {
+    const controller = new AbortController(), timer = setTimeout(() => controller.abort(), 45_000);
+    try { return await sourceJson(url, env.CFBD_API_KEY!, fetcher, controller.signal); }
+    finally { clearTimeout(timer); }
   };
   // One unchanged generation body shared by the primary and the single recovery. Only the primary may mint.
   const generate = async (slot: number, mint: boolean): Promise<RankingsRefreshResult> => {
@@ -196,26 +218,74 @@ async function runRankings(env: LeadersEnv, fetcher: typeof fetch, now: () => nu
       // existing block path below (blocked, last-good kept, nothing from this generation written). Any other
       // games, validation or size failure still publishes the yardage with scoring unavailable, never "refreshed".
       let serialized = JSON.stringify(snapshot), scoring: "published" | "unavailable" = "unavailable", scoringDiagnostic: ScoringDiagnostic | undefined;
+      let scored: RankingsSnapshot | null = null;
       stage = "games";
-      let games: unknown;
-      try { games = await readSource(RANKINGS_URLS[2], "games"); }
+      let games: unknown, remainingHeader: string | null = null;
+      // #189: the allowlisted quota header is observed only on this exact games operation, and used only if the
+      // whole bounded read then succeeds. It is the last existing CFBD egress before the optional read.
+      const observeQuota = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+        const response = await fetcher(input, init);
+        try { const value: unknown = response.headers?.get(CALL_LIMIT_HEADER); remainingHeader = typeof value === "string" ? value : null; } catch { remainingHeader = null; }
+        return response;
+      }) as typeof fetch;
+      try { games = await readSource(RANKINGS_URLS[2], "games", observeQuota); }
       catch (error) {
+        remainingHeader = null;
         if (error instanceof SourceFailure && error.blocked) throw error;
         const source = error instanceof SourceFailure ? error : null;
         scoringDiagnostic = { stage: "games", reason: source?.reason ?? "source-unavailable", ...(source?.httpStatus === undefined ? {} : { httpStatus: source.httpStatus }) };
       }
+      const members = Object.values(snapshot.teams).map(t => ({ id: t.id, school: t.school }));
       if (!scoringDiagnostic) {
         try {
-          const byTeam = createScoringRankings(Object.values(snapshot.teams).map(t => ({ id: t.id, school: t.school })), games, checkedAt, EXPECTED_FBS);
-          const candidate = JSON.stringify({ ...snapshot, teams: Object.fromEntries(Object.entries(snapshot.teams).map(([id, t]) => [id, { ...t, rankings: { ...t.rankings, scoring: byTeam[id] ?? null } }])) });
+          const byTeam = createScoringRankings(members, games, checkedAt, EXPECTED_FBS);
+          const withScoring: RankingsSnapshot = { ...snapshot, teams: Object.fromEntries(Object.entries(snapshot.teams).map(([id, t]) => [id, { ...t, rankings: { ...t.rankings, scoring: byTeam[id] ?? null } }])) };
+          const candidate = JSON.stringify(withScoring);
           if (candidate.length > RANKINGS_MAX_CHARS) scoringDiagnostic = { stage: "scoring-validation", reason: "snapshot-size" };
-          else { serialized = candidate; scoring = "published"; }
+          else { serialized = candidate; scoring = "published"; scored = withScoring; }
         } catch { scoringDiagnostic = { stage: "scoring-validation", reason: "scoring-invalid" }; }
+      }
+      // #189 optional turnovers: at most one fixed read, only on a published scoring generation whose games list
+      // also yields a valid schedule, and only with explicit remaining quota above the reviewed reserve.
+      let turnovers: "published" | "unavailable" = "unavailable", turnoverReason: TurnoverReason | undefined, turnoverDiagnostic: TurnoverDiagnostic | undefined;
+      let schedule: TurnoverSchedule | null = null;
+      if (!scored) turnoverReason = "games-unavailable";
+      else {
+        try { schedule = turnoverSchedule(members, games, EXPECTED_FBS); } catch { turnoverReason = "schedule-invalid"; }
+      }
+      if (scored && schedule) {
+        const remaining = parseCallLimit(remainingHeader);
+        if (remaining === null) turnoverReason = "quota-unknown";
+        else if (!turnoverQuotaAdmits(remaining, now())) turnoverReason = "quota-low";
+        else {
+          stage = "turnovers";
+          let stats: unknown;
+          try { stats = await readOptional(TURNOVERS_STATS_URL); }
+          catch (error) {
+            // An actual denial takes the existing persistent-block path: nothing from this generation is written.
+            if (error instanceof SourceFailure && error.blocked) throw error;
+            const source = error instanceof SourceFailure ? error : null;
+            turnoverDiagnostic = { stage: "turnovers", reason: source?.reason ?? "source-unavailable", ...(source?.httpStatus === undefined ? {} : { httpStatus: source.httpStatus }) };
+          }
+          if (!turnoverDiagnostic) {
+            try {
+              const acquiredAt = new Date(now()).toISOString(), byTeam = createTurnovers(members, schedule, stats, checkedAt, acquiredAt, EXPECTED_FBS);
+              if (!Object.values(byTeam).some(Boolean)) turnoverDiagnostic = { stage: "turnover-validation", reason: "turnovers-invalid" };
+              else {
+                const candidate = appendTurnovers(scored, byTeam, RANKINGS_MAX_CHARS);
+                if (candidate === null) turnoverDiagnostic = { stage: "turnover-validation", reason: "snapshot-size" };
+                else { serialized = candidate; turnovers = "published"; }
+              }
+            } catch { turnoverDiagnostic = { stage: "turnover-validation", reason: "turnovers-invalid" }; }
+          }
+          if (turnoverDiagnostic) turnoverReason = "turnovers-failed";
+        }
       }
       stage = "snapshot-write";
       await kv.put(RANKINGS_SNAPSHOT_KEY, serialized);
       if (scoringDiagnostic) console.warn(JSON.stringify({ event: "team_rankings_scoring_unavailable", scoringDiagnostic, ...(sourceTiming ? { sourceTiming } : {}) }));
-      return { status: "refreshed", checkedAt, teams: Object.keys(snapshot.teams).length, sourceTiming, scoring, ...(scoringDiagnostic ? { scoringDiagnostic } : {}) };
+      if (turnoverDiagnostic) console.warn(JSON.stringify({ event: "team_rankings_turnovers_unavailable", turnoverDiagnostic }));
+      return { status: "refreshed", checkedAt, teams: Object.keys(snapshot.teams).length, sourceTiming, scoring, ...(scoringDiagnostic ? { scoringDiagnostic } : {}), turnovers, ...(turnoverReason ? { turnoverReason } : {}), ...(turnoverDiagnostic ? { turnoverDiagnostic } : {}) };
     } catch (error) {
       const source = error instanceof SourceFailure ? error : null;
       const observed = source?.httpStatus === undefined ? {} : { httpStatus: source.httpStatus };
@@ -287,7 +357,7 @@ export async function handleRankingsRefresh(request: Request, env: LeadersEnv, f
   if (!env.CFBD_REFRESH_TOKEN || request.headers.get("authorization") !== `Bearer ${env.CFBD_REFRESH_TOKEN}`) return Response.json({ error: "Unauthorized" }, { status: 401, headers });
   if (request.method !== "POST" || new URL(request.url).search || !(await emptyRefreshBody(request))) return Response.json({ error: "Use an empty POST." }, { status: 400, headers });
   const result = await refreshTeamRankings(env, fetcher);
-  return Response.json(result, { status: result.status === "failed" ? 503 : result.status === "blocked" ? 409 : 200, headers });
+  return Response.json(operatorBody(result), { status: result.status === "failed" ? 503 : result.status === "blocked" ? 409 : 200, headers });
 }
 /** 1.29.2 separate operator recovery route. Same auth/empty-POST gate, checked before any storage or source. */
 export async function handleRankingsRecovery(request: Request, env: LeadersEnv, fetcher: typeof fetch = fetch, now = () => Date.now()): Promise<Response> {
@@ -297,5 +367,5 @@ export async function handleRankingsRecovery(request: Request, env: LeadersEnv, 
   // Narrowing only (auth is the token): the URL host is the routed hostname, so only production matches.
   const production = new URL(request.url).origin === RANKINGS_PRODUCTION_ORIGIN;
   const result = await recoverTeamRankings(env, fetcher, now, undefined, production);
-  return Response.json(result, { status: result.status === "failed" ? 503 : result.status === "blocked" ? 409 : 200, headers });
+  return Response.json(operatorBody(result), { status: result.status === "failed" ? 503 : result.status === "blocked" ? 409 : 200, headers });
 }

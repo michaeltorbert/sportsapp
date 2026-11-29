@@ -349,8 +349,8 @@ for (const [width, height, zoom, wide] of [[375, 812, false], [1440, 1000, false
     // product's own onError fallback shows the abbreviation in every engine.
     await expect(teamScreen(page).locator(".team-head .mh-logo")).toHaveText("DUKE");
     expect(harness.state.logoRequests).toContain("/i/teamlogos/ncaa/500/150.png");
-    // The whole prepared page is captured before any layout assertion, so a failure leaves its full pixels.
-    await page.screenshot({ path: info.outputPath(`team-${width}x${height}${zoom ? "-zoom200" : ""}${wide ? "-wide" : ""}.png`), fullPage: true, animations: "disabled" });
+    // The whole prepared page is captured before any layout assertion, at one pixel per CSS pixel.
+    await page.screenshot({ path: info.outputPath(`team-${width}x${height}${zoom ? "-zoom200" : ""}${wide ? "-wide" : ""}.png`), fullPage: true, animations: "disabled", scale: "css" });
     expect(await noOverflow(page)).toBe(true);
     // Every control is at least 44 CSS px tall; full names wrap inside their row.
     const small = await teamScreen(page).locator("a, button").evaluateAll(els => els.filter(el => el.getBoundingClientRect().height < 44).map(el => el.outerHTML.slice(0, 80)));
@@ -498,7 +498,7 @@ for (const [width, zoom] of [[320, false], [390, false], [390, true]]) {
     await expect(section).toContainText('statistical ranks, not poll rankings');
     expect(await noOverflow(page)).toBe(true);
     await expect(teamScreen(page).locator('a.sched-row')).toHaveCount(12);
-    await page.screenshot({path:info.outputPath(`rankings-${width}${zoom?'-zoom200':''}.png`),fullPage:true,animations:'disabled'});
+    await page.screenshot({path:info.outputPath(`rankings-${width}${zoom?'-zoom200':''}.png`),fullPage:true,animations:'disabled',scale:'css'});
   });
 }
 // #189 scoring: genuine November 21 public team-reference yardage generations plus independently verified
@@ -655,4 +655,186 @@ test('SYNTHETIC detail values and check metadata never mount for hidden Duke, op
   await expect(teamScreen(page).getByText('Record and season statistics not shown yet', { exact: true })).toBeVisible();
   await expect(teamScreen(page).locator('.team-season-detail')).toHaveCount(0);
   expect(await teamScreen(page).ariaSnapshot()).not.toMatch(/Season detail|40\.8%|62\.5%|48\.1%|69 of 169|10 of 16|13 of 27|Statistics checked Nov 28|77 penalties|81 penalties|718 yards|702 yards/);
+});
+
+// #189 turnovers. Genuine CFBD November 28 values and completed regular-season game IDs/start times for Texas (251) and
+// North Carolina (153), copied field-for-field from the reviewed source capture and run through the real derivation.
+// Opponent rows, timestamps, final-state schedule projections and every other value here are SYNTHETIC: these are
+// intercepted rendering/privacy states, never hosted publication or current-source proof.
+const { createTurnovers, turnoverSchedule } = await bundle('lib/cfbd-team-turnovers.ts');
+const TURNOVER_SOURCE = {
+  153: { school: 'North Carolina', stats: { fumblesLost: 8, fumblesLostOpponent: 4, games: 12, interceptions: 9, interceptionsOpponent: 10, passesIntercepted: 10, passesInterceptedOpponent: 9, turnovers: 17, turnoversOpponent: 14 },
+    games: [[401858218, '2026-09-12T16:00:00.000Z'], [401858275, '2026-10-24T23:30:00.000Z'], [401858292, '2026-11-07T17:00:00.000Z'], [401858250, '2026-10-03T16:00:00.000Z'], [401856766, '2026-08-29T16:00:00.000Z'], [401858229, '2026-09-19T16:00:00.000Z'], [401858313, '2026-11-28T17:00:00.000Z'], [401858266, '2026-10-17T19:30:00.000Z'], [401858298, '2026-11-15T00:00:00.000Z'], [401858256, '2026-10-10T16:00:00.000Z'], [401858305, '2026-11-21T17:30:00.000Z'], [401858282, '2026-10-31T23:30:00.000Z']] },
+  251: { school: 'Texas', stats: { fumblesLost: 7, fumblesLostOpponent: 6, games: 12, interceptions: 11, interceptionsOpponent: 11, passesIntercepted: 11, passesInterceptedOpponent: 11, turnovers: 18, turnoversOpponent: 17 },
+    games: [[401856717, '2026-10-10T19:30:00.000Z'], [401856732, '2026-10-24T23:30:00.000Z'], [401856743, '2026-11-07T17:00:00.000Z'], [401856885, '2026-11-15T00:30:00.000Z'], [401856755, '2026-11-21T20:30:00.000Z'], [401856667, '2026-09-05T19:30:00.000Z'], [401856756, '2026-11-28T00:30:00.000Z'], [401856682, '2026-09-12T23:30:00.000Z'], [401856693, '2026-09-20T00:00:00.000Z'], [401856737, '2026-10-31T23:30:00.000Z'], [401856704, '2026-09-26T16:00:00.000Z'], [401856724, '2026-10-17T16:00:00.000Z']] },
+};
+const TURN_GEN = '2026-11-28T22:00:00.000Z', TURN_ACQ = '2026-11-28T22:00:04.000Z', TURN_NOW = '2026-11-28T22:30:00Z';
+const TURNOVERS = (() => {
+  const members = ['251', '153'].map(id => ({ id, school: TURNOVER_SOURCE[id].school }));
+  let opponent = 700000;
+  const games = members.flatMap(m => TURNOVER_SOURCE[m.id].games.map(([id, startDate]) => ({ id, season: 2026, seasonType: 'regular', completed: true, startDate, startTimeTBD: false, homeId: Number(m.id), homeTeam: m.school, homeClassification: 'fbs', awayId: opponent, awayTeam: `Synthetic FCS ${opponent++}`, awayClassification: 'fcs' })));
+  const stats = members.flatMap(m => Object.entries(TURNOVER_SOURCE[m.id].stats).map(([statName, statValue]) => ({ season: 2026, team: m.school, statName, statValue })));
+  return createTurnovers(members, turnoverSchedule(members, games, 2), stats, TURN_GEN, TURN_ACQ, 2);
+})();
+const TURNOVER_EXPECT = {
+  251: { totals: ['18', '17'], from: ['11 interceptions thrown', '7 fumbles lost', '11 interceptions made', '6 opponent fumbles lost'], through: 'Fri, Nov 27' },
+  153: { totals: ['17', '14'], from: ['9 interceptions thrown', '8 fumbles lost', '10 interceptions made', '4 opponent fumbles lost'], through: 'Sat, Nov 28' },
+};
+// SYNTHETIC: every regular-season game projected final (scores untouched), schedule checked at the given time.
+const finalized = (season, checkedAt) => { const s = structuredClone(season); s.checkedAt = checkedAt; for (const e of s.regular.entries) Object.assign(e.game, { state: 'final', started: true, status: 'Final' }); return s; };
+// The verified yardage/scoring values, restamped to the turnover generation (SYNTHETIC time projection).
+const turnoverRankings = (id, generatedAt = TURN_GEN, turnovers = TURNOVERS[id]) => ({ ...CURRENT[id].rankings, checkedAt: generatedAt, scoring: { ...CURRENT[id].rankings.scoring, checkedAt: generatedAt }, turnovers });
+const turnoverCandidate = id => id === '251'
+  ? { ...finalized(TEXAS_SEASON, '2026-11-28T22:29:00.000Z'), details: TEXAS_FULL_DETAILS, rankings: turnoverRankings('251') }
+  : { ...finalized(SEASONS[153], '2026-11-28T22:29:00.000Z'), postseason: { status: 'complete', entries: [] }, details: UNC_FULL_DETAILS, rankings: turnoverRankings('153') };
+const failTeams = harness => { harness.state.team = (_url, route) => route.fulfill({ status: 503, contentType: 'application/json', headers: { 'Cache-Control': 'no-store', 'Retry-After': '300' }, body: JSON.stringify({ error: 'simulated team season unavailable' }) }); };
+const setDuke = (page, id, hidden) => page.evaluate(([id, hidden]) => {
+  const key = 'ss:duke-visibility:v2', stored = JSON.parse(localStorage.getItem(key)) ?? { version: 2, rules: [{ from: 0, mode: 'away' }], manual: {}, remembered: {}, waiting: {} };
+  const value = JSON.stringify({ ...stored, manual: { ...stored.manual, [id]: hidden } });
+  localStorage.setItem(key, value); dispatchEvent(new StorageEvent('storage', { key, newValue: value }));
+}, [id, hidden]);
+test('#189 genuine-value derivation feeds the browser proof: Texas 18/17 and North Carolina 17/14', () => {
+  expect([TURNOVERS['251'].giveaways.total, TURNOVERS['251'].takeaways.total, TURNOVERS['153'].giveaways.total, TURNOVERS['153'].takeaways.total]).toEqual([18, 17, 17, 14]);
+  expect(TURNOVERS['251'].gameIds).toEqual(TEXAS_SEASON.regular.entries.map(e => e.game.id).sort());
+  expect(TURNOVERS['153'].gameIds).toEqual(SEASONS[153].regular.entries.map(e => e.game.id).sort());
+});
+for (const id of ['251', '153']) for (const [width, zoom] of [[320, false], [390, false], [390, true]]) {
+  test(`#189 Turnovers block between Season detail and rankings for ${id} at ${width}px${zoom ? ' with 200% zoom' : ''}`, async ({ page, harness }, info) => {
+    const cfbd = []; page.on('request', request => { if (/collegefootballdata/i.test(request.url())) cfbd.push(request.url()); });
+    serveCandidate(harness, () => turnoverCandidate(id));
+    await page.setViewportSize({ width, height: 900 });
+    await harness.open({ path: `/?team=${id}`, now: TURN_NOW, waitForScores: false });
+    await verifyFixtureMute(page);
+    if (zoom) await page.addStyleTag({ content: ZOOM });
+    const section = teamScreen(page).locator('.team-turnovers');
+    await expect(section.locator('h2')).toHaveText('Turnovers');
+    // One compact row: a visually hidden Totals label, then Giveaways and Takeaways totals only.
+    await expect(section.locator('.rank-row')).toHaveCount(1);
+    await expect(section.locator('.rank-row dt')).toHaveText('Totals');
+    await expect(section.locator('.rank-row dt')).toHaveClass(/\bsr-only\b/);
+    await expect(section.locator('.rank-cell > span')).toHaveText(['Giveaways', 'Takeaways']);
+    await expect(section.locator('.rank-cell b')).toHaveText(TURNOVER_EXPECT[id].totals);
+    await expect(section.locator('.rank-cell small')).toHaveCount(0);
+    // The validated numeric breakdown stays in the API; it is never rendered beside ESPN's interception row.
+    for (const text of TURNOVER_EXPECT[id].from) await expect(section).not.toContainText(text);
+    await expect(section).not.toContainText(/\d+ interceptions?\b|\d+ (?:opponent )?fumbles?\b/);
+    expect(await section.ariaSnapshot()).not.toMatch(/\d+ interceptions?\b|\d+ (?:opponent )?fumbles?\b/);
+    await expect(section.locator('.rank-basis')).toContainText('2026 regular season · 12 completed games');
+    await expect(section.locator('.rank-basis')).toContainText(`Through ${TURNOVER_EXPECT[id].through}`);
+    await expect(section).toContainText('Giveaways: interceptions thrown plus fumbles lost. Takeaways: opponents’ interceptions thrown plus fumbles lost.');
+    await expect(section).toContainText(/Turnovers checked Nov 28(?:,| at) 5:00 PM ET from CollegeFootballData\. Source update time unknown\./);
+    await expect(section).not.toContainText(/rank|per game average|margin/i);
+    // Existing detail, scoring values and ranks are unchanged around it.
+    await expect(teamScreen(page).locator('.team-rankings .rank-cell b')).toHaveText(CURRENT[id].values);
+    await expect(teamScreen(page).locator('.team-rankings .rank-cell small')).toHaveText(CURRENT[id].ranks);
+    await expect(teamScreen(page).locator('.team-season-detail .rank-row dt')).toHaveCount(8);
+    const [detail, turnovers, rankings] = await Promise.all(['.team-season-detail', '.team-turnovers', '.team-rankings'].map(s => teamScreen(page).locator(s).boundingBox()));
+    expect(detail.y + detail.height).toBeLessThanOrEqual(turnovers.y + 1); expect(turnovers.y + turnovers.height).toBeLessThanOrEqual(rankings.y + 1);
+    expect(await noOverflow(page)).toBe(true);
+    expect(overlaps(await textBoxes(section.locator('.rank-cell > span, .rank-cell b')))).toEqual([]);
+    await section.screenshot({ path: info.outputPath(`turnovers-${id}-${width}${zoom ? '-zoom200' : ''}.png`), animations: 'disabled' });
+    await page.reload();
+    await expect(teamScreen(page).locator('.team-turnovers .rank-cell b')).toHaveText(TURNOVER_EXPECT[id].totals);
+    expect(cfbd).toEqual([]);
+  });
+}
+test('#189 SYNTHETIC displayed turnovers pause at the next regular-season kickoff with no new successful team response', async ({ page, harness }, info) => {
+  const OPEN = '2026-11-28T12:00:00Z', KICK = '2026-11-28T12:10:00.000Z', GEN = '2026-11-28T11:00:00.000Z';
+  const season = finalized(TEXAS_SEASON, '2026-11-28T11:59:00.000Z'), last = season.regular.entries.at(-1);
+  Object.assign(last.game, { state: 'upcoming', started: false, status: 'Scheduled', date: KICK, timeValid: true });
+  const child = { basis: 'regular-completed', year: 2026, games: 11, gameIds: season.regular.entries.slice(0, -1).map(e => e.game.id).sort(), generatedAt: GEN, acquiredAt: '2026-11-28T11:00:04.000Z', giveaways: { total: 16, interceptions: 10, fumblesLost: 6 }, takeaways: { total: 15, interceptions: 10, fumblesLost: 5 } };
+  serveCandidate(harness, () => ({ ...season, rankings: turnoverRankings('251', GEN, child) }));
+  const cfbd = []; page.on('request', request => { if (/collegefootballdata/i.test(request.url())) cfbd.push(request.url()); });
+  await page.setViewportSize({ width: 390, height: 900 });
+  await harness.open({ path: '/?team=251', now: OPEN, waitForScores: false });
+  await verifyFixtureMute(page);
+  const section = teamScreen(page).locator('.team-turnovers');
+  await expect(section.locator('.rank-cell b')).toHaveText(['16', '15']);
+  await expect(section.locator('.rank-basis')).toContainText('11 completed games');
+  failTeams(harness); // From here no new successful team payload arrives; existing polling may still run.
+  await page.clock.fastForward('09:00');
+  await expect(section.locator('.rank-cell b')).toHaveText(['16', '15']);
+  await page.clock.fastForward('02:00');
+  await expect(section).toContainText('Turnovers paused');
+  await expect(section.locator('.rank-cell')).toHaveCount(0);
+  const forbidden = /Giveaways|Takeaways|Turnovers checked|\b16\b|\b15\b|interceptions|fumbles/;
+  expect(await section.textContent()).not.toMatch(forbidden);
+  expect(await section.ariaSnapshot()).not.toMatch(forbidden);
+  await expect(teamScreen(page).locator('.team-rankings .rank-cell b')).toHaveText(CURRENT[251].values);
+  await section.screenshot({ path: info.outputPath('turnovers-kickoff-paused-390.png'), animations: 'disabled' });
+  expect(cfbd).toEqual([]);
+});
+test('#189 SYNTHETIC an aging schedule withdraws displayed turnovers; visibility return and reconnect re-read the clock', async ({ page, harness }) => {
+  serveCandidate(harness, () => turnoverCandidate('251'));
+  await page.setViewportSize({ width: 390, height: 900 });
+  await harness.open({ path: '/?team=251', now: TURN_NOW, waitForScores: false });
+  await verifyFixtureMute(page);
+  const section = teamScreen(page).locator('.team-turnovers');
+  await expect(section.locator('.rank-cell b')).toHaveText(['18', '17']);
+  failTeams(harness);
+  await page.clock.fastForward('31:00'); // The schedule checked at 22:29 can no longer vouch for the finals.
+  await expect(section).toContainText('They don’t yet match this team’s checked regular-season finals.');
+  await expect(section.locator('.rank-cell')).toHaveCount(0);
+  // Without any timer firing (setSystemTime moves only the wall clock), a clock change is noticed on visibility
+  // return and on reconnect: past the acquisition's maximum age, the displayed values are withdrawn.
+  const reopened = Date.parse(TURN_NOW) + 31 * 60_000;
+  for (const fire of ['visibilitychange', 'online']) {
+    serveCandidate(harness, () => ({ ...turnoverCandidate('251'), checkedAt: new Date(reopened - 60_000).toISOString() }));
+    await page.clock.setSystemTime(new Date(reopened));
+    await page.reload();
+    await expect(section.locator('.rank-cell b')).toHaveText(['18', '17']);
+    await page.clock.setSystemTime(new Date(Date.parse(TURN_ACQ) + 3 * 86_400_000 + 60_000));
+    await page.evaluate(name => (name === 'online' ? window : document).dispatchEvent(new Event(name)), fire);
+    await expect(section).toContainText('Turnovers unavailable');
+    await expect(section.locator('.rank-cell')).toHaveCount(0);
+  }
+});
+test('#189 SYNTHETIC turnovers never mount for a hidden Duke game on Duke’s or UNC’s page and return when restored', async ({ page, harness }, info) => {
+  const GEN = '2026-09-06T03:00:00.000Z', ACQ = '2026-09-06T03:00:04.000Z', CHECKED = '2026-09-06T03:58:00.000Z';
+  const duke = finalized(SEASONS[150], CHECKED);
+  const dukeChild = { basis: 'regular-completed', year: 2026, games: duke.regular.entries.length, gameIds: duke.regular.entries.map(e => e.game.id).sort(), generatedAt: GEN, acquiredAt: ACQ, giveaways: { total: 13, interceptions: 7, fumblesLost: 6 }, takeaways: { total: 21, interceptions: 12, fumblesLost: 9 } };
+  let candidate = { ...duke, rankings: turnoverRankings('251', GEN, dukeChild) };
+  serveCandidate(harness, () => candidate);
+  await page.setViewportSize({ width: 320, height: 900 });
+  await harness.open({ path: '/?team=150', waitForScores: false });
+  await verifyFixtureMute(page);
+  const section = teamScreen(page).locator('.team-turnovers');
+  await expect(section.locator('.rank-cell b')).toHaveText(['13', '21']);
+  const forbidden = /Giveaways|Takeaways|Turnovers checked|interceptions thrown|opponent fumbles|completed games/;
+  await setDuke(page, TULANE_GAME, true);
+  await expect(teamScreen(page).getByText('Record and season statistics hidden', { exact: true })).toBeVisible();
+  await expect(section).toHaveCount(0);
+  expect(await teamScreen(page).textContent()).not.toMatch(forbidden);
+  expect(await teamScreen(page).ariaSnapshot()).not.toMatch(forbidden);
+  await page.screenshot({ path: info.outputPath('turnovers-duke-hidden-320.png'), fullPage: true, animations: 'disabled', scale: 'css' });
+  await setDuke(page, TULANE_GAME, false);
+  await expect(section.locator('.rank-cell b')).toHaveText(['13', '21']);
+  // The related team: UNC's own schedule contains the shared Duke game.
+  candidate = { ...finalized(SEASONS[153], CHECKED), postseason: { status: 'complete', entries: [] }, rankings: turnoverRankings('153', GEN, { ...TURNOVERS['153'], generatedAt: GEN, acquiredAt: ACQ }) };
+  await page.goto('/?team=153');
+  await expect(teamScreen(page).locator('h1.team-title')).toHaveText('North Carolina Tar Heels');
+  await expect(section.locator('.rank-cell b')).toHaveText(['17', '14']);
+  await setDuke(page, SHARED, true);
+  await expect(teamScreen(page).getByText('Record and season statistics hidden', { exact: true })).toBeVisible();
+  await expect(section).toHaveCount(0);
+  expect(await teamScreen(page).textContent()).not.toMatch(forbidden);
+  expect(await teamScreen(page).ariaSnapshot()).not.toMatch(forbidden);
+  await setDuke(page, SHARED, false);
+  await expect(section.locator('.rank-cell b')).toHaveText(['17', '14']);
+});
+test('#189 SYNTHETIC an upcoming board copy over the raw final withholds turnover values; hiding the game removes the block', async ({ page, harness }) => {
+  const GEN = '2026-09-06T03:00:00.000Z', duke = finalized(SEASONS[150], '2026-09-06T03:58:00.000Z');
+  const child = { basis: 'regular-completed', year: 2026, games: duke.regular.entries.length, gameIds: duke.regular.entries.map(e => e.game.id).sort(), generatedAt: GEN, acquiredAt: '2026-09-06T03:00:04.000Z', giveaways: { total: 13, interceptions: 7, fumblesLost: 6 }, takeaways: { total: 21, interceptions: 12, fumblesLost: 9 } };
+  serveCandidate(harness, () => ({ ...duke, rankings: turnoverRankings('251', GEN, child) })); board(harness, 'upcoming');
+  await page.setViewportSize({ width: 390, height: 900 });
+  await harness.open();
+  await verifyFixtureMute(page);
+  await page.locator(`#game-${TULANE_GAME} a.game-summary`).tap();
+  await gameScreen(page).getByRole('link', { name: 'Duke season and schedule' }).tap();
+  const section = teamScreen(page).locator('.team-turnovers');
+  await expect(section).toContainText('Turnovers paused');
+  await expect(section.locator('.rank-cell')).toHaveCount(0);
+  await setDuke(page, TULANE_GAME, true);
+  await expect(teamScreen(page).getByText('Record and season statistics hidden', { exact: true })).toBeVisible();
+  await expect(section).toHaveCount(0);
 });
