@@ -106,6 +106,12 @@ test("board → game → team → schedule game: in-app links, owned Back and Fo
   expect(await entry(page)).toMatchObject({ kind: "team", team: "150", from: true, origin: TULANE_GAME });
   expect(harness.state.teamRequests).toEqual(["?team=150"]);
 
+  const teamUrl = page.url(), teamHistory = await page.evaluate(() => history.length);
+  await teamScreen(page).getByRole("button", { name: "Full schedule" }).tap();
+  await expect(teamScreen(page).locator("#team-schedule-h")).toBeFocused();
+  expect(page.url()).toBe(teamUrl);
+  expect(await page.evaluate(() => history.length)).toBe(teamHistory);
+
   const row = teamScreen(page).locator(`[data-focus-key="sched-${SHARED}"]`);
   await row.scrollIntoViewIfNeeded();
   const left = await scrollY(page);

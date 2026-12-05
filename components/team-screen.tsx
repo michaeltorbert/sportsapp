@@ -2,7 +2,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, CloudOff, RefreshCw, Signal, Tv } from "lucide-react";
 import { dukeHidden, type DukePreferences } from "@/lib/duke-visibility";
-import { protectedAggregates, RANKING_ROWS, turnoverDeadline, turnoverGate, type ConversionCounts, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam } from "@/lib/team-season";
+import { protectedAggregates, RANKING_ROWS, seasonEntries, turnoverDeadline, turnoverGate, type ConversionCounts, type RankingKey, type RankingMetric, TEAM_LEADER_ROWS, TEAM_STAT_ROWS, type ScheduleEntry, type ScheduleSection, type TeamSeason, type TeamSeasonTeam } from "@/lib/team-season";
 // Relative, like the page's own import, so page tests bundle the real game screen helpers.
 import { gameDay } from "./game-screen";
 import { leadersHref } from "@/lib/leaders-browser";
@@ -82,6 +82,31 @@ function Section({ title, section, team, prefs, nextId, gameHref, onOpenGame, on
     {list.length ? <ol className="sched">{list.map(entry => <Row key={entry.game.id} entry={entry} team={team} hidden={dukeHidden(entry.game, prefs)} next={entry.game.id === nextId} href={gameHref(entry.game.id)} onOpen={() => onOpenGame(entry.game.id)} />)}</ol>
       : <p className="sched-empty">No {lower} games are listed yet.</p>}
   </>;
+}
+
+/** Compact pointer to the most useful already-published schedule row; never supplies new game data. */
+function TeamGamePeek({ season, teamId, prefs }: { season: TeamSeason; teamId: string; prefs: DukePreferences | null }) {
+  const entries = seasonEntries(season).filter(entry => !dukeHidden(entry.game, prefs));
+  const upcoming = entries.find(entry => entry.game.state === "upcoming");
+  const live = entries.find(entry => ["live", "delayed"].includes(entry.game.state) && entry.game.started);
+  const finals = entries.filter(entry => entry.game.state === "final" && entry.game.started
+    && entry.game.teams.every(team => team.score !== null)).sort((a, b) => Date.parse(b.game.date) - Date.parse(a.game.date));
+  const final = finals[0];
+  const entry = upcoming ?? live ?? final;
+  if (!entry) return null;
+  const game = entry.game, self = game.teams.find(t => t.id === teamId), other = game.teams.find(t => t.id !== teamId);
+  if (!self || !other) return null;
+  const when = gameDay(game.date) ?? "Date not announced";
+  const liveNow = entry === live;
+  const isFinal = entry === final;
+  const where = game.neutralSite === true ? "Neutral site · vs" : game.teams[1].id === teamId ? "vs" : "at";
+  const time = upcoming ? (game.timeValid ? easternTime(game.date) + " ET" : "Kickoff TBD") : null;
+  const score = game.started && self.score !== null && other.score !== null ? `${self.score}–${other.score}` : null;
+  const label = liveNow ? (game.state === "delayed" ? "Paused" : "In progress") : isFinal ? "Latest result" : "Next game";
+  return <div className="team-game-peek">
+    <span className="team-game-peek-label">{label}</span><span className="team-game-peek-main">{entry.opponent.name}</span>
+    <span className="team-game-peek-detail">{where} · {when}{time && ` · ${time}`}{score && <> · <b>{score}</b></>}{(season.regular.status !== "complete" || season.postseason.status !== "complete") && " · Partial schedule"}</span>
+  </div>;
 }
 
 function RankingValue({ metric, side }: { metric: RankingMetric | null; side: string }) {
@@ -291,8 +316,11 @@ export function TeamScreen({ teamId, season, rawSeason, pending, failed, online,
     <div className="team-body"><div className="team-cols">
       <div className="team-side">
         <header className="team-head"><TeamLogo team={team} /><div className="team-id"><h1 className="team-title" tabIndex={-1}>{team.name}</h1><p className="team-meta"><span>{season.season.year} season</span><span className="sep" aria-hidden="true">·</span>{record}</p></div></header>
-        <a className="team-browse-leaders" href={leadersHref({year:2026,category:"passing",team:teamId,conference:"all",page:1})}>Browse FBS leaders <ChevronRight size={15} aria-hidden="true"/></a>
         {refreshFailed && <div className="feed-banner game-feed" role="alert"><CloudOff size={18} aria-hidden="true" /><span>{online ? "Couldn’t refresh this team." : "You’re offline."} Showing the season checked {checkedTime(season.checkedAt)}.</span>{online && <button type="button" onClick={onRetry} disabled={pending}>Retry</button>}</div>}
+        <div className="team-near-record"><TeamGamePeek season={season} teamId={teamId} prefs={prefs} />
+          <button type="button" className="team-schedule-jump" onClick={() => { const heading = document.getElementById("team-schedule-h"); heading?.scrollIntoView({ block: "start" }); heading?.focus({ preventScroll: true }); }}>Full schedule <ChevronRight size={15} aria-hidden="true" /></button>
+        </div>
+        <a className="team-browse-leaders" href={leadersHref({year:2026,category:"passing",team:teamId,conference:"all",page:1})}>Browse FBS leaders <ChevronRight size={15} aria-hidden="true"/></a>
         {aggregates.shown && <section className="team-block team-leaders" aria-labelledby="team-leaders-h">
           <div className="team-leaders-heading"><h2 id="team-leaders-h">Season leaders</h2><p>Regular season</p></div>
           <p className="team-leaders-intro">{team.shortName}’s yard leaders.</p>
@@ -312,7 +340,7 @@ export function TeamScreen({ teamId, season, rawSeason, pending, failed, online,
       </div>
       <div className="team-main">
         <section className="team-block" aria-labelledby="team-schedule-h">
-          <h2 id="team-schedule-h">Schedule</h2>
+          <div className="team-schedule-heading"><h2 id="team-schedule-h" tabIndex={-1}>Schedule</h2></div>
           <p className="team-fresh"><span>Checked {checkedTime(season.checkedAt)}</span><span>Dates and kickoffs in Eastern Time</span></p>
           <div className="sched-wrap">
             <Section title="Regular season" section={season.regular} team={teamId} prefs={prefs} nextId={nextId} gameHref={gameHref} onOpenGame={onOpenGame} onRetry={onRetry} pending={pending} />

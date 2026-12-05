@@ -673,6 +673,16 @@ body:has(.game-screen)::before { background: #0d1626; }
 .team-screen .team-block { padding: 6px 0 18px; }
 .team-screen .team-block + .team-block, .team-screen .team-main > .team-block { border-top: 1px solid var(--line); padding-top: 18px; }
 .team-screen .team-block h2 { font-size: 1.25rem; font-weight: 750; letter-spacing: -.01em; }
+.team-screen .team-near-record { margin: 0 0 8px; }
+.team-screen .team-game-peek { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin: 0 0 6px; }
+.team-screen .team-game-peek-label { color: #d2e7ad; font-size: .75rem; font-weight: 750; }
+.team-screen .team-game-peek-main { min-width: 0; font-weight: 750; overflow-wrap: anywhere; }
+.team-screen .team-game-peek-detail { grid-column: 2; color: var(--muted); font-size: .8125rem; }
+.team-screen .team-game-peek-detail b { color: var(--text); font-variant-numeric: tabular-nums; }
+.team-screen .team-schedule-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; scroll-margin-top: 16px; }
+.team-screen .team-schedule-heading h2 { margin: 0; }
+.team-screen .team-schedule-heading h2:focus-visible { outline: 2px solid #d2e7ad; outline-offset: 4px; }
+.team-screen .team-schedule-jump { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; color: #d2e7ad; font-size: .875rem; font-weight: 700; }
 /* Season yard leaders share the aggregate visibility decision with record and averages. */
 .team-screen .team-leaders { container: leaders / inline-size; }
 .team-screen .team-leaders-heading { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; row-gap: 4px; }
