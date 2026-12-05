@@ -98,6 +98,10 @@ test("board → game → team → schedule game: in-app links, owned Back and Fo
   await expect(teamScreen(page).locator("h1.team-title")).toBeFocused();
   await expect(teamScreen(page).locator(".team-meta")).toContainText("2026 season");
   await expect(teamScreen(page).locator(".team-meta")).toContainText("Record 4–2");
+  const peek = teamScreen(page).locator(".team-game-peek");
+  await expect(peek.locator(".team-game-peek-label")).toHaveText("Next game");
+  await expect(peek.locator(".team-game-peek-main")).toHaveText(await teamScreen(page).locator(".sched-row:has(.s-next) .s-name").textContent());
+  await expect(peek.locator(".team-game-peek-detail")).toContainText(/\bET\b|Kickoff TBD/);
   await expect(teamScreen(page).locator(".team-averages tbody tr")).toHaveCount(4);
   await expect(teamScreen(page).getByRole("row", { name: /Points/ })).toContainText("31.7");
   await expect(teamScreen(page).locator("a.sched-row")).toHaveCount(12);
@@ -105,6 +109,14 @@ test("board → game → team → schedule game: in-app links, owned Back and Fo
   await expect(teamScreen(page).getByRole("button", { name: "Back to game, Tulane at Duke" })).toBeVisible();
   expect(await entry(page)).toMatchObject({ kind: "team", team: "150", from: true, origin: TULANE_GAME });
   expect(harness.state.teamRequests).toEqual(["?team=150"]);
+
+  const teamUrl = page.url(), teamHistory = await page.evaluate(() => history.length);
+  await teamScreen(page).getByRole("button", { name: "Full schedule" }).tap();
+  const scheduleHeading = teamScreen(page).locator("#team-schedule-h");
+  await expect(scheduleHeading).toBeFocused();
+  await expect.poll(() => scheduleHeading.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);
+  expect(page.url()).toBe(teamUrl);
+  expect(await page.evaluate(() => history.length)).toBe(teamHistory);
 
   const row = teamScreen(page).locator(`[data-focus-key="sched-${SHARED}"]`);
   await row.scrollIntoViewIfNeeded();
@@ -268,19 +280,33 @@ test("hiding a Duke game conceals its row and withholds the record and averages 
   await page.setViewportSize({ width: 375, height: 812 });
   await harness.open({ path: "/?team=150", waitForScores: false });
   await expect(teamScreen(page).locator(".team-averages")).toBeVisible();
-  const hide = id => page.evaluate(id => {
+  const hide = (id, hidden = true) => page.evaluate(([id, hidden]) => {
     const key = "ss:duke-visibility:v2", stored = JSON.parse(localStorage.getItem(key)) ?? { version: 2, rules: [{ from: 0, mode: "away" }], manual: {}, remembered: {}, waiting: {} };
-    const value = JSON.stringify({ ...stored, manual: { ...stored.manual, [id]: true } });
+    const value = JSON.stringify({ ...stored, manual: { ...stored.manual, [id]: hidden } });
     localStorage.setItem(key, value); dispatchEvent(new StorageEvent("storage", { key, newValue: value }));
-  }, id);
+  }, [id, hidden]);
   await hide(TULANE_GAME);
   await expect(teamScreen(page).getByText("Record and season statistics hidden")).toBeVisible();
   await expect(teamScreen(page).locator(".team-averages")).toHaveCount(0);
   await expect(teamScreen(page)).not.toContainText("Tulane");
+  await expect(teamScreen(page).locator(".team-game-peek")).not.toContainText("Tulane");
   await expect(teamScreen(page).locator(".team-meta")).toHaveText(/2026 season\s*·\s*Record hidden/);
   await expect(teamScreen(page).locator(`[data-focus-key="sched-${TULANE_GAME}"]`)).toHaveCount(0);
   await expect(teamScreen(page).locator("a.sched-row")).toHaveCount(11);
   await page.screenshot({ path: info.outputPath("team-150-duke-game-hidden-375.png"), fullPage: true, animations: "disabled" });
+  const upcomingIds = SEASONS[150].regular.entries.filter(item => item.game.state === "upcoming").map(item => item.game.id);
+  const firstHiddenUpcoming = SEASONS[150].regular.entries.find(item => item.game.state === "upcoming");
+  await hide(firstHiddenUpcoming.game.id);
+  await expect(teamScreen(page).locator(".team-game-peek-label")).toHaveText("Upcoming game");
+  await expect(teamScreen(page).locator(".team-game-peek")).not.toContainText(firstHiddenUpcoming.opponent.name);
+  for (const id of upcomingIds.slice(1)) await hide(id);
+  await expect(teamScreen(page).locator(".team-game-peek-label")).toHaveText("Latest result");
+  await expect(teamScreen(page).locator(".team-game-peek-detail")).toContainText(/(Won|Lost|Tied) \d+–\d+/);
+  await hide(SHARED);
+  await expect(teamScreen(page).locator(".team-game-peek-label")).toHaveText("Recent result");
+  await expect(teamScreen(page).locator(".team-game-peek")).not.toContainText("North Carolina");
+  for (const id of upcomingIds) await hide(id, false);
+  await hide(SHARED, false);
   // Its own screen, reached by URL, is the generic unavailable one.
   await page.goto(`/?event=${TULANE_GAME}&team=150`);
   await expect(gameScreen(page).getByRole("heading", { name: "This game isn’t available" })).toBeVisible();

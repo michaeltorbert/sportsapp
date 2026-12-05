@@ -1,5 +1,11 @@
 # Saturday Signal releases
 
+## 1.31.1 · 2026-12-05
+
+- Show the next unhidden game, or the latest unhidden scored final when no game is upcoming, beside the team identity. Include the date, known Eastern kickoff time or TBD, and neutral-site label; mark incomplete schedule coverage.
+- Add a 44px Full schedule control beside the near-record summary. It scrolls to and focuses the existing Schedule heading without changing navigation or history. Existing schedule rows and Duke spoiler protection remain unchanged.
+- Broader #189/#181 remain open.
+
 ## 1.31.0 · 2026-11-29
 
 - Add supplied field goals and extra points made/attempted to the existing player season totals and game log. Counts are shown as reported; malformed, missing or conflicting pairs remain unavailable, with no derived totals or rates.
