@@ -86,26 +86,38 @@ function Section({ title, section, team, prefs, nextId, gameHref, onOpenGame, on
 
 /** Compact pointer to the most useful already-published schedule row; never supplies new game data. */
 function TeamGamePeek({ season, teamId, prefs }: { season: TeamSeason; teamId: string; prefs: DukePreferences | null }) {
-  const entries = seasonEntries(season).filter(entry => !dukeHidden(entry.game, prefs));
-  const upcoming = entries.find(entry => entry.game.state === "upcoming");
-  const live = entries.find(entry => ["live", "delayed"].includes(entry.game.state) && entry.game.started);
-  const finals = entries.filter(entry => entry.game.state === "final" && entry.game.started
-    && entry.game.teams.every(team => team.score !== null)).sort((a, b) => Date.parse(b.game.date) - Date.parse(a.game.date));
-  const final = finals[0];
+  const dateOrder = (a: ScheduleEntry, b: ScheduleEntry) => Date.parse(a.game.date) - Date.parse(b.game.date);
+  const allEntries = seasonEntries(season).slice().sort(dateOrder);
+  const visibleEntries = allEntries.filter(entry => !dukeHidden(entry.game, prefs));
+  const allUpcoming = allEntries.filter(entry => entry.game.state === "upcoming");
+  const visibleUpcoming = visibleEntries.filter(entry => entry.game.state === "upcoming");
+  const allFinals = allEntries.filter(entry => entry.game.state === "final" && entry.game.started
+    && entry.game.teams.every(team => team.score !== null));
+  const visibleFinals = visibleEntries.filter(entry => entry.game.state === "final" && entry.game.started
+    && entry.game.teams.every(team => team.score !== null));
+  const upcoming = visibleUpcoming[0];
+  const live = visibleEntries.find(entry => ["live", "delayed"].includes(entry.game.state) && entry.game.started);
+  const final = visibleFinals.at(-1);
   const entry = upcoming ?? live ?? final;
   if (!entry) return null;
+  const fullScheduleKnown = season.regular.status === "complete" && season.postseason.status === "complete";
   const game = entry.game, self = game.teams.find(t => t.id === teamId), other = game.teams.find(t => t.id !== teamId);
   if (!self || !other) return null;
   const when = gameDay(game.date) ?? "Date not announced";
   const liveNow = entry === live;
+  const isUpcoming = entry === upcoming;
   const isFinal = entry === final;
   const where = game.neutralSite === true ? "Neutral site · vs" : game.teams[1].id === teamId ? "vs" : "at";
-  const time = upcoming ? (game.timeValid ? easternTime(game.date) + " ET" : "Kickoff TBD") : null;
+  const time = isUpcoming ? (game.timeValid ? easternTime(game.date) + " ET" : "Kickoff TBD") : null;
   const score = game.started && self.score !== null && other.score !== null ? `${self.score}–${other.score}` : null;
-  const label = liveNow ? (game.state === "delayed" ? "Paused" : "In progress") : isFinal ? "Latest result" : "Next game";
+  const outcome = isFinal && self.score !== null && other.score !== null
+    ? self.score > other.score ? "Won" : self.score < other.score ? "Lost" : "Tied" : null;
+  const label = liveNow ? (game.state === "delayed" ? "Paused" : "In progress")
+    : isUpcoming ? (fullScheduleKnown && allUpcoming[0]?.game.id === game.id ? "Next game" : "Upcoming game")
+      : isFinal ? (fullScheduleKnown && allFinals.at(-1)?.game.id === game.id ? "Latest result" : "Recent result") : null;
   return <div className="team-game-peek">
     <span className="team-game-peek-label">{label}</span><span className="team-game-peek-main">{entry.opponent.name}</span>
-    <span className="team-game-peek-detail">{where} · {when}{time && ` · ${time}`}{score && <> · <b>{score}</b></>}{(season.regular.status !== "complete" || season.postseason.status !== "complete") && " · Partial schedule"}</span>
+    <span className="team-game-peek-detail">{where} · {when}{time && ` · ${time}`}{score && <> · <b>{outcome} {score}</b></>}{(season.regular.status !== "complete" || season.postseason.status !== "complete") && " · Partial schedule"}</span>
   </div>;
 }
 
